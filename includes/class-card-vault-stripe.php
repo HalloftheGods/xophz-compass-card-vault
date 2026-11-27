@@ -97,6 +97,10 @@ class Card_Vault_Stripe {
 			return new WP_Error( 'invalid_tender', __( 'paymentMethod must be one of: stripe, cash, split, store_credit.', 'xophz-compass-card-vault' ), array( 'status' => 400 ) );
 		}
 
+		if ( ! class_exists( 'WooCommerce' ) || ! class_exists( 'WC_Order' ) || ! function_exists( 'wc_create_order' ) ) {
+			return new WP_Error( 'wc_inactive', __( 'WooCommerce must be active to process POS sales and record orders.', 'xophz-compass-card-vault' ), array( 'status' => 503 ) );
+		}
+
 		$discount   = round( max( 0.00, floatval( $payload['discount'] ?? 0.00 ) ), 2 );
 		$tip_amount = round( max( 0.00, floatval( $payload['tipAmount'] ?? 0.00 ) ), 2 );
 		if ( ! $is_dealer && ( $discount > 0.00 || $tip_amount > 0.00 ) ) {
