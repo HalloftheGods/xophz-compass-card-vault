@@ -1,0 +1,1 @@
+@media print{body *{visibility:hidden}#print-table-sign-container,#print-table-sign-container *{visibility:visible}#print-table-sign-container{position:absolute;left:0;top:0;width:100%;min-height:100%;background:#fff!important;color:#000!important;display:flex!important;flex-direction:column!important;align-items:center!important}}

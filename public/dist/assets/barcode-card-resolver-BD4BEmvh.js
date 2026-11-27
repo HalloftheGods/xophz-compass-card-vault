@@ -1,0 +1,6 @@
+import{c as i}from"./index-Cw6yXhpJ.js";/**
+ * @license @lucide/vue v1.77.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const s={name:"scan-line",size:24,node:[["path",{d:"M3 7V5a2 2 0 0 1 2-2h2",key:"aa7l1z"}],["path",{d:"M17 3h2a2 2 0 0 1 2 2v2",key:"4qcy5o"}],["path",{d:"M21 17v2a2 2 0 0 1-2 2h-2",key:"6vwrx8"}],["path",{d:"M7 21H5a2 2 0 0 1-2-2v-2",key:"ioqczr"}],["path",{d:"M7 12h10",key:"b7w52i"}]]},f=i(s),d=r=>{var o,t;let e=r.trim();if(e.includes("/verify/"))e=((o=e.split("/verify/")[1])==null?void 0:o.split(/[?#]/)[0])||e;else if(e.includes("item=")){const a=e.match(/item=([^&]+)/),n=a==null?void 0:a[1];n&&(e=n)}else e.includes("/cards/")&&(e=((t=e.split("/cards/")[1])==null?void 0:t.split(/[?#]/)[0])||e);return e};function p(r,e){const o=r.toLowerCase();return e.find(t=>t.id.toLowerCase()===o)||e.find(t=>{var a,n;return t.cardId.toLowerCase()===o||((n=(a=t.card)==null?void 0:a.id)==null?void 0:n.toLowerCase())===o})}function u(r,e,o){const t=d(r);if(!t)return{type:"none"};const a=p(t,e);if(a)return{type:"vault",item:a};const n=o.find(c=>c.id.toLowerCase()===t.toLowerCase());return n?{type:"catalog",card:n}:{type:"none"}}export{f as S,p as f,u as r,d as s};

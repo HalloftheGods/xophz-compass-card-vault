@@ -8,10 +8,14 @@
  * Strict Hygiene: Zero em dashes (hyphens or colons only).
  */
 
-const CACHE_NAME = 'card-vault-pwa-v2';
+// eb1657ca4c1b is replaced with the build hash by the stampServiceWorker plugin
+// in vite.config.ts, so every deploy changes this file, reinstalls the worker and
+// lets activate delete the previous cache. Unstamped (dev) it stays a literal.
+const CACHE_NAME = 'card-vault-pwa-v3-eb1657ca4c1b';
 
+// './' is deliberately not precached: the server renders it per user (nonce,
+// email, role), so a shared device must never replay it offline.
 const CORE_ASSETS = [
-  './',
   './index.html',
   './manifest.webmanifest',
   './manifest.json',
@@ -27,6 +31,10 @@ const CORE_ASSETS = [
   './icons/apple-touch-icon.png'
 ];
 
+// All listeners below are bound to this controller's signal so they can be
+// removed together via lifecycle.abort(). The worker never calls abort() itself:
+// the browser discards listeners when it terminates the worker.
+const lifecycle = new AbortController();
 // 1. Install Event: Cache Core App Shell
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -46,7 +54,7 @@ self.addEventListener('install', (event) => {
       await Promise.allSettled(cachePromises);
     }).catch(() => {}).then(() => self.skipWaiting())
   );
-});
+}, { signal: lifecycle.signal });
 
 // 2. Activate Event: Clean up outdated caches and claim clients
 self.addEventListener('activate', (event) => {
@@ -59,7 +67,7 @@ self.addEventListener('activate', (event) => {
       );
     }).catch(() => {}).then(() => self.clients.claim())
   );
-});
+}, { signal: lifecycle.signal });
 
 // 3. Fetch Event: Network-First for Navigation, Stale-While-Revalidate for Assets
 self.addEventListener('fetch', (event) => {
@@ -100,23 +108,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // HTML Navigation Requests: Network-First with Cache Fallback
+  // HTML Navigation Requests: network only. The response is per-user HTML, so it
+  // is never written to the cache. Offline falls back to the user-neutral
+  // precached index.html shell.
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const clone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => {});
-          }
-          return networkResponse;
-        })
         .catch(async () => {
-          const cachedPage = await caches.match(request).catch(() => null);
-          if (cachedPage) return cachedPage;
-
-          const fallbackIndex = (await caches.match('./index.html').catch(() => null)) ||
-            (await caches.match('./').catch(() => null));
+          const fallbackIndex = await caches.match('./index.html').catch(() => null);
           if (fallbackIndex) return fallbackIndex;
 
           return new Response('Offline: Please connect to the internet to load Card Vault.', {
@@ -170,27 +169,29 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Default: Network with Cache Fallback
+  // Default: network only. Non-app JSON (for example third-party search results)
+  // is not cached, which keeps the cache bounded to the app's own assets.
   event.respondWith(
     fetch(request)
-      .then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200) {
-          const clone = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-        }
-        return networkResponse;
-      })
       .catch(async () => {
-        const fallback = await caches.match(request);
+        const fallback = await caches.match(request).catch(() => null);
         if (fallback) return fallback;
         return new Response('Network error', { status: 503, statusText: 'Service Unavailable' });
       })
   );
-});
+}, { signal: lifecycle.signal });
 
 // 4. Message Handler: Skip waiting trigger
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }
-});
+  // Sent on logout so a shared device keeps no cached content for the next user.
+  if (event.data && event.data.type === 'CLEAR_CACHES') {
+    event.waitUntil(
+      caches.keys()
+        .then((names) => Promise.all(names.map((name) => caches.delete(name))))
+        .catch(() => {})
+    );
+  }
+}, { signal: lifecycle.signal });

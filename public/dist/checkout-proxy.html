@@ -258,8 +258,7 @@
     (function () {
       const urlParams = new URLSearchParams(window.location.search);
       const tier = urlParams.get('tier') || 'single';
-      const billing = urlParams.get('billing') || 'annual';
-      const checkoutUrlParam = urlParams.get('checkout_url');
+      const billing = urlParams.get('billing') || urlParams.get('cycle') || 'annual';
 
       const tierNames = {
         'single': 'Single Dealer License',
@@ -291,8 +290,21 @@
         }
       }
 
+      function isAllowedCheckoutUrl(url) {
+        if (typeof url !== 'string') return false;
+        try {
+          const parsed = new URL(url, window.location.origin);
+          return parsed.protocol === 'https:' && parsed.host === 'checkout.stripe.com';
+        } catch (e) {
+          return false;
+        }
+      }
+
       function proceedToStripe(url) {
-        if (!url) return;
+        if (!isAllowedCheckoutUrl(url)) {
+          statusElem.textContent = 'Checkout link was not recognised. Close this window and try again.';
+          return;
+        }
         statusElem.innerHTML = '<span>Handshake verified. Redirecting to Stripe...</span>';
         if (manualBtn) {
           manualBtn.href = url;
@@ -303,12 +315,9 @@
         }, 350);
       }
 
-      if (checkoutUrlParam) {
-        proceedToStripe(decodeURIComponent(checkoutUrlParam));
-      }
-
       // Listen for message from parent window
       window.addEventListener('message', function (event) {
+        if (event.origin !== window.location.origin || event.source !== window.opener) return;
         if (event.data && (event.data.type === 'STRIPE_REDIRECT_URL' || event.data.checkout_url)) {
           const targetUrl = event.data.checkout_url || event.data.url;
           if (targetUrl) {

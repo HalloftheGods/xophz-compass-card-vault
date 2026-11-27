@@ -3,6 +3,12 @@
 All notable changes to this WordPress plugin submodule will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2026-11-27]
+
+### Fixed
+- **POS checkout refuses sales when WooCommerce is inactive (`Card_Vault_Stripe::create_pos_checkout`, #7871)**: Returns HTTP 503 (`wc_inactive`) instead of returning `completed` without a WooCommerce order.
+- **Rebuilt frontend bundle (`public/dist`, #7869, #7870)**: Deployed updated `apps/my-card-vault` build with `mycardvault.app` QR generation disabled, aligned feature claims, and bottom self-serve license CTA hidden.
+
 ## [2026-10-25]
 
 ### Fixed

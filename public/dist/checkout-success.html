@@ -369,24 +369,6 @@
         keyElem.textContent = generatedKey;
       }
 
-      const pricingTable = {
-        'single-annual': 99.00,
-        'single-lifetime': 249.00,
-        'team-annual': 249.00,
-        'team-lifetime': 599.00,
-        'node-annual': 999.00,
-        'node-monthly': 99.00,
-        'turnkey-annual': 999.00,
-        'turnkey-monthly': 99.00,
-        'single': 99.00,
-        'team': 249.00,
-        'node': 999.00,
-        'turnkey': 999.00
-      };
-
-      const keyPair = `${tier}-${billing}`;
-      const totalAmount = pricingTable[keyPair] || pricingTable[tier] || 99.00;
-
       // Asynchronously verify with backend if available
       if (sessionId && sessionId.startsWith('cs_')) {
         fetch('/wp-json/xophz/v1/license/verify?session_id=' + encodeURIComponent(sessionId))
@@ -409,7 +391,6 @@
           tier: tier,
           billing: billing,
           sessionId: sessionId,
-          amount: totalAmount,
           activatedAt: new Date().toISOString(),
           status: 'active'
         };
@@ -420,36 +401,8 @@
           localStorage.setItem('card_vault_license_updated_at', String(Date.now()));
         } catch (e) {}
 
-        // 2. Insert license line item directly into sales ledger in localStorage ("our thing")
-        try {
-          const rawSales = localStorage.getItem('pokevault_sales_v1');
-          const sales = rawSales ? JSON.parse(rawSales) : [];
-          const exists = sales.some(function (s) { return s.paymentReference === sessionId; });
-
-          if (!exists) {
-            const licenseSaleItem = {
-              id: 'sale-license-' + Date.now(),
-              timestamp: new Date().toISOString(),
-              inventoryItemId: 'license-' + tier + '-' + Date.now(),
-              cardName: 'Card Vault: ' + (tierLabels[tier] || 'Commercial') + ' License',
-              setName: 'Commercial Software (' + (billing === 'lifetime' ? 'Lifetime' : 'Annual') + ')',
-              cardNumber: generatedKey,
-              quantitySold: 1,
-              salePricePerUnit: totalAmount,
-              totalSaleAmount: totalAmount,
-              consignorName: 'Direct Purchase',
-              consignorSplitRate: 0,
-              consignorPayoutAmount: 0,
-              storeProfitAmount: totalAmount,
-              payoutStatus: 'paid',
-              paymentReference: sessionId,
-              notes: 'License Key: ' + generatedKey + ' | Activated ' + new Date().toLocaleDateString()
-            };
-
-            sales.unshift(licenseSaleItem);
-            localStorage.setItem('pokevault_sales_v1', JSON.stringify(sales));
-          }
-        } catch (e) {}
+        // 2. The sale is booked once by the app itself when it receives the signals below.
+        // This page does not write to the sales ledger.
 
         // 3. BroadcastChannel across all tabs/windows/iframes
         try {
@@ -460,8 +413,7 @@
               sessionId: sessionId,
               licenseKey: generatedKey,
               tier: tier,
-              billing: billing,
-              amount: totalAmount
+              billing: billing
             });
             setTimeout(function () { channel.close(); }, 1500);
           }
@@ -475,9 +427,8 @@
               sessionId: sessionId,
               licenseKey: generatedKey,
               tier: tier,
-              billing: billing,
-              amount: totalAmount
-            }, '*');
+              billing: billing
+            }, window.location.origin);
           } catch (e) {}
         }
       }
@@ -501,7 +452,6 @@
       // Return button closes popup and focuses opener
       if (returnBtn) {
         returnBtn.addEventListener('click', function () {
-          persistAndNotify();
           if (window.opener && !window.opener.closed) {
             window.opener.focus();
             window.close();
