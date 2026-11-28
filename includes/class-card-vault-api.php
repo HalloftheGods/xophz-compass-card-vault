@@ -1786,12 +1786,31 @@ class Card_Vault_API {
 			), 400 );
 		}
 
+		$age_check = self::validate_registration_age( $request );
+		if ( is_wp_error( $age_check ) ) {
+			$err_data = $age_check->get_error_data();
+			$status   = is_array( $err_data ) && isset( $err_data['status'] ) ? (int) $err_data['status'] : 400;
+			return new WP_REST_Response( array(
+				'success'           => false,
+				'error'             => $age_check->get_error_message(),
+				'code'              => $age_check->get_error_code(),
+				'requires_age_gate' => is_array( $err_data ) && ! empty( $err_data['requires_age_gate'] ),
+			), $status );
+		}
+
 		$user_id = wp_create_user( $sanitized_user, $password, $email );
 		if ( is_wp_error( $user_id ) ) {
 			return new WP_REST_Response( array(
 				'success' => false,
 				'error'   => $user_id->get_error_message(),
 			), 400 );
+		}
+
+		if ( class_exists( 'Xophz_Compass_Age_Gate' ) ) {
+			Xophz_Compass_Age_Gate::record_verification( (int) $user_id );
+		} else {
+			update_user_meta( $user_id, '_xophz_age_verified_at', gmdate( 'c' ) );
+			update_user_meta( $user_id, '_xophz_age_verified_min', 13 );
 		}
 
 		$user = get_user_by( 'id', $user_id );
@@ -1831,6 +1850,45 @@ class Card_Vault_API {
 				'consignorId' => null,
 			),
 		), 200 );
+	}
+
+	/**
+	 * Validate COPPA age-gate eligibility for public registration.
+	 *
+	 * @param WP_REST_Request $request
+	 * @return true|WP_Error
+	 */
+	private static function validate_registration_age( WP_REST_Request $request ) {
+		if ( class_exists( 'Xophz_Compass_Age_Gate' ) ) {
+			return Xophz_Compass_Age_Gate::validate_request( $request );
+		}
+
+		$params = $request->get_json_params();
+		if ( ! is_array( $params ) || empty( $params ) ) {
+			$params = $request->get_params();
+		}
+
+		$year  = isset( $params['birth_year'] ) ? (int) $params['birth_year'] : ( isset( $params['birthYear'] ) ? (int) $params['birthYear'] : 0 );
+		$month = isset( $params['birth_month'] ) ? (int) $params['birth_month'] : ( isset( $params['birthMonth'] ) ? (int) $params['birthMonth'] : 0 );
+		$now_y = (int) gmdate( 'Y' );
+		$now_m = (int) gmdate( 'n' );
+		$now_d = (int) gmdate( 'j' );
+
+		if ( $year < 1900 || $year > $now_y || $month < 1 || $month > 12 ) {
+			return new WP_Error( 'age_gate_required', 'Please enter your date of birth to continue.', array( 'status' => 400, 'requires_age_gate' => true ) );
+		}
+
+		$last_day = (int) gmdate( 't', gmmktime( 0, 0, 0, $month, 1, $year ) );
+		$age      = $now_y - $year;
+		if ( $now_m < $month || ( $now_m === $month && $now_d < $last_day ) ) {
+			$age--;
+		}
+
+		if ( $age < 13 ) {
+			return new WP_Error( 'age_gate_ineligible', 'We are unable to complete registration at this time.', array( 'status' => 403, 'ineligible' => true ) );
+		}
+
+		return true;
 	}
 
 	/**
