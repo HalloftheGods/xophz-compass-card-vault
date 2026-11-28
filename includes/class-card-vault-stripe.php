@@ -214,6 +214,27 @@ class Card_Vault_Stripe {
 				),
 			);
 
+			if ( class_exists( 'Xophz_Compass_Stripe_Compliance' ) ) {
+				$session_args = Xophz_Compass_Stripe_Compliance::apply_to_nested_body( $session_args, array(
+					'mode'   => 'payment',
+					'amount' => $total_amount,
+				) );
+			} else {
+				$session_args['custom_text'] = array(
+					'submit' => array(
+						'message' => sprintf(
+							'$%s one-time payment. No recurring charges. Terms: %s | Refunds: %s',
+							number_format( $total_amount, 2 ),
+							home_url( '/terms/' ),
+							home_url( '/refund-policy/' )
+						),
+					),
+				);
+				if ( ! empty( get_option( 'xophz_stripe_tos_url_configured', false ) ) ) {
+					$session_args['consent_collection'] = array( 'terms_of_service' => 'required' );
+				}
+			}
+
 			$response = wp_remote_post( 'https://api.stripe.com/v1/checkout/sessions', array(
 				'headers' => array(
 					'Authorization' => 'Bearer ' . trim( $secret_key ),
