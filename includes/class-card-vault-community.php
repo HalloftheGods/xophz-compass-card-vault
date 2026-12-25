@@ -39,7 +39,7 @@ class Card_Vault_Community {
 	/** Intake batches one user may submit per hour. */
 	const MAX_INTAKE_BATCHES_PER_HOUR = 20;
 
-	const ITEM_META_FIELDS = array( 'consignorId', 'consignorName', 'consignorSplitRate', 'customValuation', 'certificationStatus', 'aiGradeReport' );
+	const ITEM_META_FIELDS = array( 'consignorId', 'consignorName', 'consignorSplitRate', 'customValuation', 'certificationStatus', 'aiGradeReport', 'restoredAt' );
 
 	/**
 	 * Retrieve community settings with defaults.
@@ -233,6 +233,7 @@ class Card_Vault_Community {
 		return array(
 			'dateAdded'           => $date( 'dateAdded' ),
 			'lastModified'        => $date( 'lastModified' ),
+			'restoredAt'          => $date( 'restoredAt' ),
 			'consignorId'         => $text( 'consignorId' ),
 			'consignorName'       => $text( 'consignorName' ),
 			'consignorSplitRate'  => $split_rate,
@@ -248,8 +249,11 @@ class Card_Vault_Community {
 	 * A row that already exists is updated in place, so created_at survives a push;
 	 * a new id is inserted. The client dateAdded and lastModified, and the consignor,
 	 * grade and valuation fields, are stored under ITEM_META_KEY in card_payload.
-	 * Rows whose id is missing from the push are deleted, as before, except that an
-	 * empty push over a non-empty collection is refused unless $replace_all is true.
+	 * With $deletions, only the cards it records are deleted: a card merely missing from
+	 * the push may be one this device has not seen yet. Without it (older apps), rows whose
+	 * id is missing from the push are deleted, except that an empty push over a non-empty
+	 * collection is refused unless $replace_all is true.
+	 * Either way a card with a delete record is not stored again unless it was restored later.
 	 * A push of more than MAX_SYNC_ITEMS items is refused. An item whose stored payload
 	 * would exceed MAX_ITEM_PAYLOAD_BYTES is skipped and its existing row is kept.
 	 * A new row is private unless the item sets isPublicShowcase; a known row keeps its
@@ -258,9 +262,10 @@ class Card_Vault_Community {
 	 * @param int   $user_id     WordPress User ID.
 	 * @param array $items       Array of inventory items.
 	 * @param bool  $replace_all True when the client explicitly means to replace the whole collection.
-	 * @return bool False when nothing was written because the push was refused.
+	 * @param array|null $deletions List of { id, deletedAt } the client deleted, or null from an older app.
+	 * @return bool False when no item was written because the push was refused.
 	 */
-	public static function sync_collector_items( $user_id, $items, $replace_all = false ) {
+	public static function sync_collector_items( $user_id, $items, $replace_all = false, $deletions = null ) {
 		global $wpdb;
 		$table = $wpdb->prefix . 'xophz_vault_collector_items';
 
@@ -279,9 +284,17 @@ class Card_Vault_Community {
 			$wpdb->prepare( "SELECT item_id FROM $table WHERE wp_user_id = %d", $user_id )
 		);
 
-		if ( empty( $items ) && ! empty( $existing_ids ) && true !== $replace_all ) {
+		$has_records = is_array( $deletions );
+		if ( ! $has_records && empty( $items ) && ! empty( $existing_ids ) && true !== $replace_all ) {
 			return false;
 		}
+		if ( $has_records ) {
+			if ( count( $deletions ) > self::MAX_SYNC_ITEMS
+				|| ! Card_Vault_Collection_Deletions::record( $user_id, Card_Vault_Collection_Deletions::sanitize( $deletions ) ) ) {
+				return false;
+			}
+		}
+		$deleted = Card_Vault_Collection_Deletions::get_map( $user_id );
 
 		$incoming_ids = array();
 		$stored_ids   = array_fill_keys( $existing_ids, true );
@@ -292,6 +305,14 @@ class Card_Vault_Community {
 			}
 			$item_id = ! empty( $item['id'] ) ? sanitize_text_field( $item['id'] ) : wp_generate_uuid4();
 			$incoming_ids[] = $item_id;
+
+			if ( isset( $deleted[ $item_id ] ) ) {
+				if ( ! Card_Vault_Collection_Deletions::is_restored( $item, $deleted[ $item_id ] ) ) {
+					continue;
+				}
+				Card_Vault_Collection_Deletions::forget( $user_id, $item_id );
+				unset( $deleted[ $item_id ] );
+			}
 
 			$card = isset( $item['card'] ) && is_array( $item['card'] ) ? $item['card'] : array();
 			$card_id = ! empty( $item['cardId'] ) ? sanitize_text_field( $item['cardId'] ) : ( ! empty( $card['id'] ) ? sanitize_text_field( $card['id'] ) : '' );
@@ -354,7 +375,9 @@ class Card_Vault_Community {
 		}
 
 		// Clean up deleted items
-		$to_delete = array_diff( $existing_ids, $incoming_ids );
+		$to_delete = $has_records
+			? array_filter( $existing_ids, function ( $id ) use ( $deleted ) { return isset( $deleted[ $id ] ); } )
+			: array_diff( $existing_ids, $incoming_ids );
 		if ( ! empty( $to_delete ) ) {
 			$placeholders = implode( ',', array_fill( 0, count( $to_delete ), '%s' ) );
 			$query = $wpdb->prepare(

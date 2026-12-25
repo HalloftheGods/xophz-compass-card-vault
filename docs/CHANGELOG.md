@@ -3,6 +3,13 @@
 All notable changes to this WordPress plugin submodule will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2026-12-25]
+
+### Fixed
+- **Collector sync removes only cards a device says it deleted (`Card_Vault_Collection_Deletions`, `Card_Vault_Community::sync_collector_items`, #6672, #6521, #6523)**: before, any card missing from a push was deleted, so a tablet left open removed cards added on another device, and a deleted card came back from any device that still had it. `POST /collector/collection/sync` now takes `deletions: [{ id, deletedAt }]`, removes those cards and answers `deletionsAccepted: true`; `GET /collector/collection` returns `deletions`. An empty `items` list is accepted with the field, so the last card can be deleted.
+- A delete beats any later edit or reprice of the card. Only a card with a `restoredAt` later than the delete (set by a backup restore) is stored again. Records are kept for 365 days in the new table `xophz_vault_collector_deletions` (DB version `2026.12.25`, created on the next page load).
+- A push without `deletions` (an app version from before this change) still deletes the cards it omits, but no longer brings back a card with a delete record. Tests: `tests/collection-deletions.test.mjs`.
+
 ## [2026-11-27]
 
 ### Fixed

@@ -850,6 +850,7 @@ class Card_Vault_API {
 		return new WP_REST_Response( array(
 			'success' => true,
 			'data'    => $items,
+			'deletions' => Card_Vault_Collection_Deletions::get_list( $user_id ),
 			'meta'    => array(
 				'timestamp' => time(),
 				'version'   => defined( 'XOPHZ_COMPASS_CARD_VAULT_VERSION' ) ? XOPHZ_COMPASS_CARD_VAULT_VERSION : '1.0.0',
@@ -859,6 +860,10 @@ class Card_Vault_API {
 
 	/**
 	 * Handle POST /collector/collection/sync.
+	 *
+	 * With a `deletions` list only the recorded cards are removed, and `deletionsAccepted`
+	 * tells the app it may drop its own records. Without the field (older apps) a card
+	 * missing from `items` is removed.
 	 */
 	public function handle_sync_collector_collection( $request ) {
 		$user_id = get_current_user_id();
@@ -867,11 +872,13 @@ class Card_Vault_API {
 
 		// Only an explicit replaceAll: true lets an empty push clear a non-empty collection.
 		$replace_all = isset( $params['replaceAll'] ) && true === $params['replaceAll'];
-		$success     = Card_Vault_Community::sync_collector_items( $user_id, $items, $replace_all );
+		$deletions   = isset( $params['deletions'] ) && is_array( $params['deletions'] ) ? $params['deletions'] : null;
+		$success     = Card_Vault_Community::sync_collector_items( $user_id, $items, $replace_all, $deletions );
 
 		return new WP_REST_Response( array(
 			'success' => $success,
-			'error'   => $success ? null : 'Collection not synced: the push was empty over a saved collection without replaceAll, or it had too many items.',
+			'deletionsAccepted' => $success && null !== $deletions,
+			'error'   => $success ? null : 'Collection not synced: the push was empty over a saved collection without replaceAll, it had too many items or delete records, or the records could not be saved.',
 			'meta'    => array(
 				'timestamp' => time(),
 				'count'     => count( $items ),

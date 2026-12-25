@@ -13,7 +13,7 @@ if ( ! defined( 'WPINC' ) ) {
 class Card_Vault_Activator {
 
 	/** Bump when a table or role definition changes; install_schema() reruns on mismatch. */
-	const DB_VERSION = '2026.10.25';
+	const DB_VERSION = '2026.12.25';
 
 	const DB_VERSION_OPTION = 'card_vault_db_version';
 
@@ -266,7 +266,20 @@ class Card_Vault_Activator {
 		) $charset_collate;";
 		dbDelta( $sql_show_bids );
 
-		// 7. Register roles and custom capabilities
+		// 7. Table: wp_xophz_vault_collector_deletions
+		$table_collector_deletions = $wpdb->prefix . 'xophz_vault_collector_deletions';
+		$sql_collector_deletions = "CREATE TABLE $table_collector_deletions (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			wp_user_id bigint(20) unsigned NOT NULL,
+			item_id varchar(64) NOT NULL,
+			deleted_at char(24) NOT NULL,
+			created_at datetime DEFAULT CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			UNIQUE KEY uq_user_deletion (wp_user_id, item_id)
+		) $charset_collate;";
+		dbDelta( $sql_collector_deletions );
+
+		// 8. Register roles and custom capabilities
 		self::register_roles_and_capabilities();
 
 		update_option( self::DB_VERSION_OPTION, self::DB_VERSION );

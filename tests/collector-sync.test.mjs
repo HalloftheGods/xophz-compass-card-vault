@@ -38,6 +38,7 @@ const STUB_WPDB_BASE = `
     public function query( $q ) { $this->calls[] = array( 'query', $q ); return $this->query_result; }
   }
   $GLOBALS['wpdb'] = new Stub_Wpdb();
+  require_once '${CONTAINER_PLUGIN_DIR}/includes/class-card-vault-collection-deletions.php';
 `;
 const LOAD_CLASS = `  require_once '${CONTAINER_PLUGIN_DIR}/includes/class-card-vault-community.php';
 `;

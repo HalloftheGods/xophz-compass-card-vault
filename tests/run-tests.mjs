@@ -17,6 +17,7 @@ import './wc-sync.test.mjs';
 import './price-history-prune.test.mjs';
 import './image-cache.test.mjs';
 import './collector-sync.test.mjs';
+import './collection-deletions.test.mjs';
 import './show-bid-counter.test.mjs';
 import './showcase-top-bids.test.mjs';
 import './turnstile-token.test.mjs';
