@@ -1,0 +1,1 @@
+var e=typeof console<`u`,t=e&&!1,n={log:(...e)=>{t&&console.log(...e)},warn:(...e)=>{t&&console.warn(...e)},error:(...t)=>{e&&console.error(...t)}};export{n as t};

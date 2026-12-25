@@ -8,10 +8,10 @@
  * Strict Hygiene: Zero em dashes (hyphens or colons only).
  */
 
-// eb1657ca4c1b is replaced with the build hash by the stampServiceWorker plugin
+// 6d3d2e6fea8f is replaced with the build hash by the stampServiceWorker plugin
 // in vite.config.ts, so every deploy changes this file, reinstalls the worker and
 // lets activate delete the previous cache. Unstamped (dev) it stays a literal.
-const CACHE_NAME = 'card-vault-pwa-v3-eb1657ca4c1b';
+const CACHE_NAME = 'card-vault-pwa-v3-6d3d2e6fea8f';
 
 // './' is deliberately not precached: the server renders it per user (nonce,
 // email, role), so a shared device must never replay it offline.

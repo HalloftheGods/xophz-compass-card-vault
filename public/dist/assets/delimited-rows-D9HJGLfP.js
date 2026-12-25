@@ -1,0 +1,3 @@
+function e(e,t){let n=[],r=[],i=``,a=!1,o=()=>{r.push(i.trim()),i=``},s=()=>{o();let e=r.some(e=>e.length>0);n.push(...e?[r]:[]),r=[]};for(let n=0;n<e.length;n++){let r=e[n],c=r===`"`,l=c&&a&&e[n+1]===`"`,u=!a&&r===t,d=!a&&r===`\r`&&e[n+1]===`
+`,f=!a&&(r===`
+`||r===`\r`),p=l?2:1;[[l,()=>{i+=`"`}],[c,()=>{a=!a}],[u,o],[d,()=>void 0],[f,s],[!0,()=>{i+=r}]].find(([e])=>e)?.[1](),n+=p-1}return s(),n}export{e as t};
