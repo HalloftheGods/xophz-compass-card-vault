@@ -290,6 +290,50 @@ class Card_Vault_WC_Sync {
 	}
 
 	/**
+	 * Delist and draft an existing WooCommerce product when its Card Vault inventory item is deleted.
+	 *
+	 * Does not gate on is_auto_sync_enabled(): disabling creation/updates must never leave a
+	 * deleted card published for sale on the storefront.
+	 *
+	 * @param string $vault_id Client inventory item UUID.
+	 * @return int|WP_Error Delisted product ID, 0 when no matching product exists, or WP_Error when WooCommerce is inactive.
+	 */
+	public static function delist_inventory_item_by_vault_id( $vault_id ) {
+		if ( ! self::is_wc_active() ) {
+			return new WP_Error( 'wc_inactive', __( 'WooCommerce is not active.', 'xophz-compass-card-vault' ) );
+		}
+
+		$clean_id = sanitize_text_field( (string) $vault_id );
+		if ( '' === $clean_id ) {
+			return 0;
+		}
+
+		$product_id = self::find_product_by_vault_id( $clean_id );
+		if ( $product_id <= 0 ) {
+			return 0;
+		}
+
+		$product = wc_get_product( $product_id );
+		if ( ! $product ) {
+			return 0;
+		}
+
+		if ( function_exists( 'wc_update_product_stock' ) ) {
+			wc_update_product_stock( $product, 0, 'set' );
+			$product = wc_get_product( $product_id ) ?: $product;
+		} elseif ( method_exists( $product, 'set_stock_quantity' ) ) {
+			$product->set_stock_quantity( 0 );
+		}
+
+		$product->set_stock_status( 'outofstock' );
+		$product->set_status( 'draft' );
+		$product->set_catalog_visibility( 'hidden' );
+		$product->save();
+
+		return (int) $product_id;
+	}
+
+	/**
 	 * Auto-delist protection: Decrement stock and immediately transition to draft / outofstock if 0.
 	 * Prevents double-selling cards online when sold at physical card shows.
 	 *

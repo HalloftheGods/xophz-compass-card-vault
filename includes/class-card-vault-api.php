@@ -19,6 +19,12 @@ class Card_Vault_API {
 	const NAMESPACE = 'xophz-card-vault/v1';
 
 	/**
+	 * Macro photo bounds for /grade-card (aligned with client VaultApiClient.gradeCard).
+	 */
+	const MAX_MACRO_IMAGES_PER_GROUP = 4;
+	const MAX_MACRO_IMAGE_CHARS      = 2000000;
+
+	/**
 	 * Register REST routes.
 	 */
 	public function register_routes() {
@@ -168,6 +174,20 @@ class Card_Vault_API {
 			),
 		) );
 
+		// 12b. Trade Desk & WooCommerce Sync Settings
+		register_rest_route( self::NAMESPACE, '/settings/trade', array(
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'handle_get_trade_settings' ),
+				'permission_callback' => array( $this, 'check_authenticated_permission' ),
+			),
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'handle_update_trade_settings' ),
+				'permission_callback' => array( $this, 'check_dealer_permission' ),
+			),
+		) );
+
 		// 13. POS Checkout & Stripe Connectors
 		register_rest_route( self::NAMESPACE, '/pos/config', array(
 			'methods'             => WP_REST_Server::READABLE,
@@ -182,12 +202,11 @@ class Card_Vault_API {
 			'permission_callback' => array( $this, 'check_dealer_permission' ),
 		) );
 
-		// No login required, so a Stripe success page can call it as well as the POS. It settles only the
-		// POS order that stores this session id, when Stripe confirms its order id, source, amount and currency.
+		// Authenticated users only: settles the POS order bound to the Stripe session id once Stripe confirms it.
 		register_rest_route( self::NAMESPACE, '/pos/verify-payment', array(
 			'methods'             => WP_REST_Server::CREATABLE,
 			'callback'            => array( $this, 'handle_pos_verify_payment' ),
-			'permission_callback' => '__return_true',
+			'permission_callback' => array( $this, 'check_authenticated_permission' ),
 		) );
 
 		// 14. Shop Products (Bazaar WooCommerce Parity)
@@ -216,18 +235,24 @@ class Card_Vault_API {
 			'permission_callback' => array( $this, 'check_dealer_permission' ),
 		) );
 
-		// 15. Card Vault License Checkout Session (Bazaar Integration)
+		// 15. Card Vault License Checkout Session (Bazaar Integration) & Server Entitlement Status
 		register_rest_route( self::NAMESPACE, '/license/checkout', array(
 			'methods'             => WP_REST_Server::CREATABLE,
 			'callback'            => array( $this, 'handle_license_checkout' ),
 			'permission_callback' => '__return_true',
 		) );
 
+		register_rest_route( self::NAMESPACE, '/license/status', array(
+			'methods'             => WP_REST_Server::READABLE,
+			'callback'            => array( 'Card_Vault_License', 'handle_license_status' ),
+			'permission_callback' => array( $this, 'check_authenticated_permission' ),
+		) );
+
 		// 15b. Floor Rep & Partner Referral Summary
 		register_rest_route( self::NAMESPACE, '/referrals/summary', array(
 			'methods'             => WP_REST_Server::READABLE,
 			'callback'            => array( $this, 'handle_referral_summary' ),
-			'permission_callback' => '__return_true',
+			'permission_callback' => array( $this, 'check_authenticated_permission' ),
 		) );
 
 		// 16. Dedicated Authentication Endpoints (Bypasses wp-login.php Turnstile)
@@ -248,7 +273,7 @@ class Card_Vault_API {
 		register_rest_route( self::NAMESPACE, '/auth/logout', array(
 			'methods'             => WP_REST_Server::CREATABLE,
 			'callback'            => array( $this, 'handle_auth_logout' ),
-			'permission_callback' => '__return_true',
+			'permission_callback' => array( $this, 'check_authenticated_permission' ),
 		) );
 
 		register_rest_route( self::NAMESPACE, '/auth/me', array(
@@ -276,11 +301,13 @@ class Card_Vault_API {
 	 * requests can slip a few calls past the limit; and it is not a monthly quota
 	 * or a licence entitlement.
 	 *
-	 * @param string[] $images Raw image strings as sent by the client (may carry a data URI header).
+	 * @param string[] $images            Raw image strings as sent by the client (may carry a data URI header).
+	 * @param int|null $default_max_bytes Optional default byte cap before applying card_vault_ai_max_image_bytes filter.
 	 * @return WP_REST_Response|null Error response, or null when the request may proceed.
 	 */
-	private function guard_ai_request( $images ) {
-		$max_bytes = (int) apply_filters( 'card_vault_ai_max_image_bytes', 8 * MB_IN_BYTES );
+	private function guard_ai_request( $images, $default_max_bytes = null ) {
+		$base_cap  = null !== $default_max_bytes ? (int) $default_max_bytes : 8 * MB_IN_BYTES;
+		$max_bytes = (int) apply_filters( 'card_vault_ai_max_image_bytes', $base_cap );
 		$total     = 0;
 		foreach ( $images as $image ) {
 			$total += is_string( $image ) ? strlen( $image ) : 0;
@@ -325,6 +352,89 @@ class Card_Vault_API {
 	}
 
 	/**
+	 * Per-IP transient rate limiter for intentionally public write endpoints.
+	 *
+	 * @param string $key_prefix     Transient key prefix.
+	 * @param int    $default_limit  Max requests per window.
+	 * @param int    $default_window Window in seconds.
+	 * @param string $filter_prefix  Filter hook prefix for limit and window overrides.
+	 * @return WP_REST_Response|null 429 response when throttled, or null when allowed.
+	 */
+	private function guard_public_rate_limit( string $key_prefix, int $default_limit, int $default_window, string $filter_prefix ) {
+		$limit  = (int) apply_filters( $filter_prefix . '_rate_limit', $default_limit );
+		$window = (int) apply_filters( $filter_prefix . '_rate_window', $default_window );
+		if ( $limit < 1 || $window < 1 ) {
+			return null;
+		}
+
+		$ip    = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		$key   = $key_prefix . md5( $ip );
+		$count = (int) get_transient( $key );
+		if ( $count >= $limit ) {
+			$response = new WP_REST_Response( array(
+				'success' => false,
+				'error'   => 'Too many requests. Please try again later.',
+				'code'    => 'rate_limited',
+			), 429 );
+			if ( method_exists( $response, 'header' ) ) {
+				$response->header( 'Retry-After', (string) $window );
+			}
+			return $response;
+		}
+
+		set_transient( $key, $count + 1, $window );
+		return null;
+	}
+
+	/**
+	 * Validate an optional macro photo group (cornerImages or surfaceImages) on /grade-card.
+	 *
+	 * @param mixed  $raw_value  Incoming JSON field value.
+	 * @param string $field_name Field name for error messages.
+	 * @return array<int, string>|WP_REST_Response Validated image strings or 400/413 error response.
+	 */
+	private function validate_macro_images( $raw_value, string $field_name ) {
+		if ( null === $raw_value ) {
+			return array();
+		}
+
+		if ( ! is_array( $raw_value ) ) {
+			return new WP_REST_Response( array(
+				'error' => sprintf( '%s must be an array of image strings.', $field_name ),
+				'code'  => 'invalid_macro_images',
+			), 400 );
+		}
+
+		if ( count( $raw_value ) > self::MAX_MACRO_IMAGES_PER_GROUP ) {
+			return new WP_REST_Response( array(
+				'error' => sprintf( '%s accepts at most %d images per request.', $field_name, self::MAX_MACRO_IMAGES_PER_GROUP ),
+				'code'  => 'too_many_macro_images',
+			), 400 );
+		}
+
+		$validated = array();
+		foreach ( $raw_value as $idx => $entry ) {
+			if ( ! is_string( $entry ) || '' === trim( $entry ) ) {
+				return new WP_REST_Response( array(
+					'error' => sprintf( '%s[%d] must be a non-empty base64 image string.', $field_name, $idx ),
+					'code'  => 'invalid_macro_image',
+				), 400 );
+			}
+
+			if ( strlen( $entry ) > self::MAX_MACRO_IMAGE_CHARS ) {
+				return new WP_REST_Response( array(
+					'error' => sprintf( '%s[%d] exceeds the maximum allowed image size (%d characters).', $field_name, $idx, self::MAX_MACRO_IMAGE_CHARS ),
+					'code'  => 'macro_image_too_large',
+				), 413 );
+			}
+
+			$validated[] = $entry;
+		}
+
+		return $validated;
+	}
+
+	/**
 	 * Permission check for dealer operations.
 	 *
 	 * @return bool
@@ -359,18 +469,36 @@ class Card_Vault_API {
 	 * @return WP_REST_Response
 	 */
 	public function handle_scan_card( $request ) {
-		$params = $request->get_json_params();
+		$params     = $request->get_json_params();
+		$params     = is_array( $params ) ? $params : array();
 		$image_b64  = $params['imageBase64'] ?? $params['image'] ?? '';
 		$mime_type  = $params['mimeType'] ?? 'image/jpeg';
-		$text_hint  = sanitize_text_field( $params['textHint'] ?? $params['query'] ?? '' );
+		$text_hint  = sanitize_text_field( is_scalar( $params['textHint'] ?? $params['query'] ?? '' ) ? (string) ( $params['textHint'] ?? $params['query'] ?? '' ) : '' );
 
-		if ( empty( $image_b64 ) ) {
+		if ( ! is_string( $image_b64 ) || '' === trim( $image_b64 ) ) {
 			return new WP_REST_Response( array( 'error' => 'No image data provided.' ), 400 );
 		}
+
+		$allowed_mimes = class_exists( 'Card_Vault_Gemini' )
+			? Card_Vault_Gemini::ALLOWED_IMAGE_MIMES
+			: array( 'image/jpeg', 'image/png', 'image/webp', 'image/gif' );
+		if ( ! is_string( $mime_type ) || ! in_array( strtolower( trim( $mime_type ) ), $allowed_mimes, true ) ) {
+			return new WP_REST_Response( array(
+				'error' => 'Unsupported image MIME type.',
+				'code'  => 'invalid_mime_type',
+			), 400 );
+		}
+		$mime_type = strtolower( trim( $mime_type ) );
 
 		$blocked = $this->guard_ai_request( array( $image_b64 ) );
 		if ( $blocked ) {
 			return $blocked;
+		}
+
+		if ( class_exists( 'Card_Vault_License' ) ) {
+			if ( $quota_err = Card_Vault_License::enforce_quota_response( get_current_user_id(), 'scan' ) ) {
+				return $quota_err;
+			}
 		}
 
 		// Strip data URI header if present
@@ -508,50 +636,48 @@ class Card_Vault_API {
 	 */
 	public function handle_grade_card( $request ) {
 		$params = $request->get_json_params();
+		$params = is_array( $params ) ? $params : array();
 
 		$front_image = $params['frontImage'] ?? '';
 		$back_image  = $params['backImage'] ?? '';
-		$card_name   = $params['cardName'] ?? 'Pokemon Card';
-		$set_name    = $params['setName'] ?? '';
-		$card_number = $params['cardNumber'] ?? '';
+		$card_name   = isset( $params['cardName'] ) && is_scalar( $params['cardName'] ) ? (string) $params['cardName'] : 'Pokemon Card';
+		$set_name    = isset( $params['setName'] ) && is_scalar( $params['setName'] ) ? (string) $params['setName'] : '';
+		$card_number = isset( $params['cardNumber'] ) && is_scalar( $params['cardNumber'] ) ? (string) $params['cardNumber'] : '';
 		$raw_price   = isset( $params['rawMarketPrice'] ) ? floatval( $params['rawMarketPrice'] ) : 0.00;
 		$psa10_price = isset( $params['psa10Price'] ) ? floatval( $params['psa10Price'] ) : 0.00;
 		$psa9_price  = isset( $params['psa9Price'] ) ? floatval( $params['psa9Price'] ) : 0.00;
 
-		if ( empty( $front_image ) ) {
+		if ( ! is_string( $front_image ) || '' === trim( $front_image ) ) {
 			return new WP_REST_Response( array( 'error' => 'Front card image is required for optical grading.' ), 400 );
 		}
 
-		$blocked = $this->guard_ai_request( array( $front_image, $back_image ) );
+		if ( ! is_string( $back_image ) ) {
+			return new WP_REST_Response( array( 'error' => 'Back card image must be a base64 image string.' ), 400 );
+		}
+
+		$corner_images = $this->validate_macro_images( $params['cornerImages'] ?? null, 'cornerImages' );
+		if ( $corner_images instanceof WP_REST_Response ) {
+			return $corner_images;
+		}
+
+		$surface_images = $this->validate_macro_images( $params['surfaceImages'] ?? null, 'surfaceImages' );
+		if ( $surface_images instanceof WP_REST_Response ) {
+			return $surface_images;
+		}
+
+		$all_images  = array_merge( array( $front_image, $back_image ), $corner_images, $surface_images );
+		$macro_count = count( $corner_images ) + count( $surface_images );
+		$size_cap    = ( 8 * MB_IN_BYTES ) + ( $macro_count * self::MAX_MACRO_IMAGE_CHARS );
+
+		$blocked = $this->guard_ai_request( $all_images, $size_cap );
 		if ( $blocked ) {
 			return $blocked;
 		}
 
-		$parts = array();
-
-		// Clean front image
-		$clean_front = $front_image;
-		if ( strpos( $clean_front, 'base64,' ) !== false ) {
-			$clean_front = explode( 'base64,', $clean_front )[1];
-		}
-		$parts[] = array(
-			'inlineData' => array(
-				'mimeType' => 'image/jpeg',
-				'data'     => $clean_front,
-			),
-		);
-
-		if ( ! empty( $back_image ) ) {
-			$clean_back = $back_image;
-			if ( strpos( $clean_back, 'base64,' ) !== false ) {
-				$clean_back = explode( 'base64,', $clean_back )[1];
+		if ( class_exists( 'Card_Vault_License' ) ) {
+			if ( $quota_err = Card_Vault_License::enforce_quota_response( get_current_user_id(), 'grade' ) ) {
+				return $quota_err;
 			}
-			$parts[] = array(
-				'inlineData' => array(
-					'mimeType' => 'image/jpeg',
-					'data'     => $clean_back,
-				),
-			);
 		}
 
 		$system_instruction = 'You are an optical trading card grading engine applying PSA, BGS, and CGC standards. Analyze the images for: centering, corners, edges, and surface. Predict an integer grade 1-10, gradeLabel (e.g. Gem Mint 10, Mint 9, Near Mint-Mint 8), subgrades (centering, corners, edges, surface), defects array (with id, title, category, severity [minor, moderate, severe], xPercent [0-100], yPercent [0-100], notes), recommendation (SUBMIT_PSA_GEM_10, SUBMIT_BGS_TRUE_GEM, or SELL_AS_NM_RAW), and overallSummary.';
@@ -568,14 +694,31 @@ class Card_Vault_API {
 			$price_text = 'Market prices are unknown: set every roi dollar figure to null and state in overallSummary that ROI is unavailable.';
 		}
 
+		$macro_text = '';
+		if ( $macro_count > 0 ) {
+			$macro_text = sprintf(
+				' Additional close-up macro photos are attached (%d corner, %d surface); incorporate macro evidence into the corners and surface subgrades and defects.',
+				count( $corner_images ),
+				count( $surface_images )
+			);
+		}
+
 		$prompt_text = sprintf(
-			'Perform optical grading for %s (%s #%s). %s Output strict JSON with: predictedGrade, gradeLabel, subgrades, defects, roi, overallSummary.',
+			'Perform optical grading for %s (%s #%s). %s%s Output strict JSON with: predictedGrade, gradeLabel, subgrades, defects, roi, overallSummary.',
 			'' !== $card_name ? $card_name : 'an unidentified card',
 			$set_name,
 			$card_number,
-			$price_text
+			$price_text,
+			$macro_text
 		);
-		$parts[] = array( 'text' => $prompt_text );
+
+		$parts = Card_Vault_Gemini::build_grade_parts(
+			$front_image,
+			$back_image,
+			$corner_images,
+			$surface_images,
+			$prompt_text
+		);
 
 		$result = Card_Vault_Gemini::generate_content( $parts, $system_instruction );
 		if ( is_wp_error( $result ) ) {
@@ -648,11 +791,15 @@ class Card_Vault_API {
 	 */
 	public function handle_sync_delta( $request ) {
 		$params            = $request->get_json_params();
+		$params            = is_array( $params ) ? $params : array();
 		$sales             = $params['sales'] ?? array();
 		$inventory_updates = $params['inventoryUpdates'] ?? array();
+		$inventory_deletes = $params['inventoryDeletes'] ?? array();
 
 		$synced_sales      = 0;
 		$synced_inventory  = 0;
+		$skipped_inventory = 0;
+		$deleted_inventory = 0;
 		$delisted_products = array();
 		$errors            = array();
 
@@ -672,8 +819,33 @@ class Card_Vault_API {
 				$result = Card_Vault_WC_Sync::sync_inventory_item( $item );
 				if ( is_wp_error( $result ) ) {
 					$errors[] = $result->get_error_message();
+				} elseif ( 0 === $result ) {
+					$skipped_inventory++;
 				} else {
 					$synced_inventory++;
+				}
+			}
+		}
+
+		// 3. Process inventory deletes (delist/draft matching WooCommerce products by vault ID)
+		if ( ! empty( $inventory_deletes ) && is_array( $inventory_deletes ) ) {
+			$seen_deletes = array();
+			foreach ( $inventory_deletes as $raw_vault_id ) {
+				if ( ! is_scalar( $raw_vault_id ) ) {
+					continue;
+				}
+				$vault_id = sanitize_text_field( (string) $raw_vault_id );
+				if ( '' === $vault_id || isset( $seen_deletes[ $vault_id ] ) ) {
+					continue;
+				}
+				$seen_deletes[ $vault_id ] = true;
+
+				$delisted_id = Card_Vault_WC_Sync::delist_inventory_item_by_vault_id( $vault_id );
+				if ( is_wp_error( $delisted_id ) ) {
+					$errors[] = $delisted_id->get_error_message();
+				} elseif ( $delisted_id > 0 ) {
+					$deleted_inventory++;
+					$delisted_products[] = (int) $delisted_id;
 				}
 			}
 		}
@@ -682,7 +854,9 @@ class Card_Vault_API {
 			'success'          => empty( $errors ),
 			'syncedSales'      => $synced_sales,
 			'syncedInventory'  => $synced_inventory,
-			'delistedProducts' => $delisted_products,
+			'skippedInventory' => $skipped_inventory,
+			'deletedInventory' => $deleted_inventory,
+			'delistedProducts' => array_values( array_unique( $delisted_products ) ),
 			'errors'           => $errors,
 		), 200 );
 	}
@@ -1023,10 +1197,27 @@ class Card_Vault_API {
 
 	/**
 	 * Handle POST /showcase/:slug/bid.
+	 * Public write endpoint: validates route/body shape here; Card_Vault_Community::submit_show_bid
+	 * enforces per-IP+target rate limiting and offer field validation.
 	 */
 	public function handle_submit_show_bid( $request ) {
-		$slug = rawurldecode( (string) $request->get_param( 'slug' ) );
+		$slug   = sanitize_title( rawurldecode( (string) $request->get_param( 'slug' ) ) );
 		$params = $request->get_json_params();
+
+		if ( '' === $slug ) {
+			return new WP_REST_Response( array(
+				'success' => false,
+				'error'   => 'Showcase slug is required.',
+			), 400 );
+		}
+
+		if ( ! is_array( $params ) ) {
+			return new WP_REST_Response( array(
+				'success' => false,
+				'error'   => 'Invalid bid payload.',
+			), 400 );
+		}
+
 		$params['showcaseSlug'] = $slug;
 
 		$result = Card_Vault_Community::submit_show_bid( $params );
@@ -1113,6 +1304,127 @@ class Card_Vault_API {
 		return new WP_REST_Response( array(
 			'success' => true,
 			'data'    => $updated,
+		), 200 );
+	}
+
+	/**
+	 * Read normalized Trade Desk buyout rates, WooCommerce auto-sync toggle, and default split rate.
+	 *
+	 * @return array{cashBuyoutRate:int,tradeBuyoutRate:int,autoDelistSync:bool,defaultSplitRate:float}
+	 */
+	private static function read_trade_settings(): array {
+		$raw_cash  = get_option( 'xophz_compass_card_vault_cash_buyout_pct', 70 );
+		$raw_trade = get_option( 'xophz_compass_card_vault_trade_buyout_pct', 80 );
+
+		$cash_rate  = is_numeric( $raw_cash ) ? max( 10, min( 100, (int) round( (float) $raw_cash ) ) ) : 70;
+		$trade_rate = is_numeric( $raw_trade ) ? max( 10, min( 100, (int) round( (float) $raw_trade ) ) ) : 80;
+
+		$auto_delist_sync = class_exists( 'Card_Vault_WC_Sync' )
+			? Card_Vault_WC_Sync::is_auto_sync_enabled()
+			: ! empty( get_option( 'xophz_compass_card_vault_auto_sync_wc', '1' ) );
+
+		$default_split_rate = class_exists( 'Card_Vault_Consignments' )
+			? Card_Vault_Consignments::get_default_split_rate()
+			: 85.0;
+
+		return array(
+			'cashBuyoutRate'   => $cash_rate,
+			'tradeBuyoutRate'  => $trade_rate,
+			'autoDelistSync'   => (bool) $auto_delist_sync,
+			'defaultSplitRate' => (float) $default_split_rate,
+		);
+	}
+
+	/**
+	 * Handle GET /settings/trade.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response
+	 */
+	public function handle_get_trade_settings( $request ) {
+		$settings = self::read_trade_settings();
+
+		return new WP_REST_Response( array(
+			'success'          => true,
+			'cashBuyoutRate'   => $settings['cashBuyoutRate'],
+			'tradeBuyoutRate'  => $settings['tradeBuyoutRate'],
+			'autoDelistSync'   => $settings['autoDelistSync'],
+			'defaultSplitRate' => $settings['defaultSplitRate'],
+			'data'             => $settings,
+		), 200 );
+	}
+
+	/**
+	 * Handle POST /settings/trade (dealer only).
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response
+	 */
+	public function handle_update_trade_settings( $request ) {
+		$params = $request->get_json_params();
+		if ( ! is_array( $params ) ) {
+			return new WP_REST_Response( array(
+				'success' => false,
+				'error'   => 'Trade settings payload must be a JSON object.',
+			), 400 );
+		}
+
+		if ( array_key_exists( 'cashBuyoutRate', $params ) ) {
+			if ( ! is_numeric( $params['cashBuyoutRate'] ) ) {
+				return new WP_REST_Response( array(
+					'success' => false,
+					'error'   => 'cashBuyoutRate must be a number between 10 and 100.',
+				), 400 );
+			}
+			$cash = max( 10, min( 100, (int) round( (float) $params['cashBuyoutRate'] ) ) );
+			update_option( 'xophz_compass_card_vault_cash_buyout_pct', $cash );
+		}
+
+		if ( array_key_exists( 'tradeBuyoutRate', $params ) ) {
+			if ( ! is_numeric( $params['tradeBuyoutRate'] ) ) {
+				return new WP_REST_Response( array(
+					'success' => false,
+					'error'   => 'tradeBuyoutRate must be a number between 10 and 100.',
+				), 400 );
+			}
+			$trade = max( 10, min( 100, (int) round( (float) $params['tradeBuyoutRate'] ) ) );
+			update_option( 'xophz_compass_card_vault_trade_buyout_pct', $trade );
+		}
+
+		if ( array_key_exists( 'autoDelistSync', $params ) ) {
+			$enabled = filter_var( $params['autoDelistSync'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE );
+			if ( null === $enabled ) {
+				return new WP_REST_Response( array(
+					'success' => false,
+					'error'   => 'autoDelistSync must be a boolean.',
+				), 400 );
+			}
+			update_option( 'xophz_compass_card_vault_auto_sync_wc', $enabled ? '1' : '0' );
+		}
+
+		if ( array_key_exists( 'defaultSplitRate', $params ) ) {
+			if ( ! is_numeric( $params['defaultSplitRate'] ) ) {
+				return new WP_REST_Response( array(
+					'success' => false,
+					'error'   => 'defaultSplitRate must be a number between 0 and 100.',
+				), 400 );
+			}
+			$split_opt = class_exists( 'Card_Vault_Consignments' )
+				? Card_Vault_Consignments::DEFAULT_SPLIT_RATE_OPTION
+				: 'xophz_compass_card_vault_default_split_rate';
+			$split     = round( max( 0.0, min( 100.0, (float) $params['defaultSplitRate'] ) ), 2 );
+			update_option( $split_opt, $split );
+		}
+
+		$settings = self::read_trade_settings();
+
+		return new WP_REST_Response( array(
+			'success'          => true,
+			'cashBuyoutRate'   => $settings['cashBuyoutRate'],
+			'tradeBuyoutRate'  => $settings['tradeBuyoutRate'],
+			'autoDelistSync'   => $settings['autoDelistSync'],
+			'defaultSplitRate' => $settings['defaultSplitRate'],
+			'data'             => $settings,
 		), 200 );
 	}
 
@@ -1322,16 +1634,100 @@ class Card_Vault_API {
 
 	/**
 	 * Handle Card Vault license checkout session generation via Bazaar Checkout Service.
+	 * Public route: rate-limited per IP and strictly validated against known tiers and billing cycles.
 	 *
 	 * @param WP_REST_Request $request
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function handle_license_checkout( $request ) {
-		$params        = $request->get_json_params() ?: array();
-		$tier          = sanitize_key( $params['tier'] ?? 'single' );
-		$billing       = sanitize_key( $params['billing'] ?? ( $params['billing_cycle'] ?? 'annual' ) );
-		$return_url    = ! empty( $params['return_url'] ) ? esc_url_raw( $params['return_url'] ) : '';
-		$referral_code = ! empty( $params['referral_code'] ) ? sanitize_text_field( $params['referral_code'] ) : '';
+		$rate_limited = $this->guard_public_rate_limit( 'cv_lic_chk_', 20, HOUR_IN_SECONDS, 'card_vault_license_checkout' );
+		if ( $rate_limited ) {
+			return $rate_limited;
+		}
+
+		$params = $request->get_json_params();
+		if ( null === $params ) {
+			$params = array();
+		}
+		if ( ! is_array( $params ) ) {
+			return new WP_REST_Response( array(
+				'success' => false,
+				'error'   => 'Invalid checkout payload.',
+			), 400 );
+		}
+
+		$allowed_tiers    = array( 'single', 'team', 'node', 'turnkey' );
+		$allowed_billings = array( 'annual', 'lifetime' );
+
+		$raw_tier    = isset( $params['tier'] ) && is_scalar( $params['tier'] ) ? sanitize_key( (string) $params['tier'] ) : 'single';
+		$raw_billing = isset( $params['billing'] ) && is_scalar( $params['billing'] )
+			? sanitize_key( (string) $params['billing'] )
+			: ( isset( $params['billing_cycle'] ) && is_scalar( $params['billing_cycle'] ) ? sanitize_key( (string) $params['billing_cycle'] ) : 'annual' );
+
+		$tier    = '' !== $raw_tier ? $raw_tier : 'single';
+		$billing = '' !== $raw_billing ? $raw_billing : 'annual';
+
+		if ( ! in_array( $tier, $allowed_tiers, true ) ) {
+			return new WP_REST_Response( array(
+				'success' => false,
+				'error'   => 'Unsupported license tier.',
+				'code'    => 'invalid_tier',
+			), 400 );
+		}
+
+		if ( ! in_array( $billing, $allowed_billings, true ) ) {
+			return new WP_REST_Response( array(
+				'success' => false,
+				'error'   => 'Unsupported billing cycle.',
+				'code'    => 'invalid_billing',
+			), 400 );
+		}
+
+		$return_url = '';
+		if ( ! empty( $params['return_url'] ) ) {
+			if ( ! is_string( $params['return_url'] ) ) {
+				return new WP_REST_Response( array(
+					'success' => false,
+					'error'   => 'Invalid return_url.',
+				), 400 );
+			}
+			$candidate_url = esc_url_raw( $params['return_url'], array( 'http', 'https' ) );
+			if ( '' === $candidate_url || ! preg_match( '#^https?://#i', $candidate_url ) ) {
+				return new WP_REST_Response( array(
+					'success' => false,
+					'error'   => 'return_url must be a valid http or https URL.',
+				), 400 );
+			}
+			$return_url = $candidate_url;
+		}
+
+		$referral_code = '';
+		if ( ! empty( $params['referral_code'] ) ) {
+			if ( ! is_scalar( $params['referral_code'] ) ) {
+				return new WP_REST_Response( array(
+					'success' => false,
+					'error'   => 'Invalid referral_code.',
+				), 400 );
+			}
+			$referral_code = sanitize_text_field( (string) $params['referral_code'] );
+			if ( strlen( $referral_code ) > 64 ) {
+				return new WP_REST_Response( array(
+					'success' => false,
+					'error'   => 'referral_code exceeds maximum length.',
+				), 400 );
+			}
+		}
+
+		$customer_email = '';
+		if ( ! empty( $params['customer_email'] ) ) {
+			if ( ! is_string( $params['customer_email'] ) || ! is_email( $params['customer_email'] ) ) {
+				return new WP_REST_Response( array(
+					'success' => false,
+					'error'   => 'Invalid customer_email.',
+				), 400 );
+			}
+			$customer_email = strtolower( trim( sanitize_email( $params['customer_email'] ) ) );
+		}
 
 		// This route is public: a client-supplied trial_days is ignored; trial length comes from the tier only.
 		// A return_url containing 'localhost' would switch Bazaar to test mode, so it is not forwarded.
@@ -1357,8 +1753,10 @@ class Card_Vault_API {
 			if ( ! $ref_user ) {
 				$ref_user = get_user_by( 'slug', sanitize_title( $referral_code ) );
 			}
-			// Ignore a referral code that belongs to the logged-in buyer (self-referral).
-			if ( $ref_user && (int) $ref_user->ID !== (int) get_current_user_id() ) {
+			$ref_email     = $ref_user && ! empty( $ref_user->user_email ) ? strtolower( trim( (string) $ref_user->user_email ) ) : '';
+			$is_same_email = '' !== $customer_email && '' !== $ref_email && $customer_email === $ref_email;
+			// Ignore a referral code that belongs to the logged-in buyer or matching customer email (self-referral).
+			if ( $ref_user && (int) $ref_user->ID !== (int) get_current_user_id() && ! $is_same_email ) {
 				$referrer_id = (int) $ref_user->ID;
 			} elseif ( $ref_user ) {
 				// Drop the code itself too: a later commission step matches on referral_code, not referrer_id.
@@ -1383,6 +1781,9 @@ class Card_Vault_API {
 			'referrer_id'     => $referrer_id,
 			'commission_rate' => $commission_rate,
 		);
+		if ( '' !== $customer_email ) {
+			$query_params['customer_email'] = $customer_email;
+		}
 
 		if ( class_exists( 'Xophz_Bazaar_Checkout_Service' ) ) {
 			$result = Xophz_Bazaar_Checkout_Service::process_buy_request( array( 'card-vault', "{$tier}-{$billing}" ), $query_params, 'POST' );
@@ -1462,15 +1863,28 @@ class Card_Vault_API {
 		if ( is_array( $ledger ) && ! empty( $ledger ) ) {
 			$ledger_conversions = 0;
 			$ledger_earned      = 0.00;
+			$user_email         = ! empty( $user->user_email ) ? strtolower( trim( (string) $user->user_email ) ) : '';
 			foreach ( $ledger as $entry ) {
 				// Only confirmed-paid sessions count; 'initiated' and 'mock_*' entries are unpaid.
 				$entry_status = isset( $entry['status'] ) ? strtolower( (string) $entry['status'] ) : '';
 				if ( ! in_array( $entry_status, array( 'paid', 'completed', 'complete', 'succeeded' ), true ) ) {
 					continue;
 				}
-				$meta           = $entry['metadata'] ?? array();
+				$meta           = is_array( $entry['metadata'] ?? null ) ? $entry['metadata'] : array();
 				$entry_ref_id   = isset( $meta['referrer_id'] ) ? (int) $meta['referrer_id'] : 0;
 				$entry_ref_code = isset( $meta['referral_code'] ) ? (string) $meta['referral_code'] : '';
+
+				// Re-check paying customer metadata to prevent self-referral credit (#6690).
+				$buyer_id    = isset( $entry['user_id'] ) ? (int) $entry['user_id']
+					: ( isset( $meta['buyer_user_id'] ) ? (int) $meta['buyer_user_id']
+					: ( isset( $meta['user_id'] ) ? (int) $meta['user_id'] : 0 ) );
+				$buyer_raw   = $entry['customer_email'] ?? ( $entry['buyer_email'] ?? ( $meta['customer_email'] ?? ( $meta['buyer_email'] ?? '' ) ) );
+				$buyer_email = is_string( $buyer_raw ) ? strtolower( trim( $buyer_raw ) ) : '';
+				$is_self_ref = ( $buyer_id > 0 && $buyer_id === $user_id )
+					|| ( '' !== $user_email && '' !== $buyer_email && $buyer_email === $user_email );
+				if ( $is_self_ref ) {
+					continue;
+				}
 
 				if ( $entry_ref_id === $user_id || ( ! empty( $entry_ref_code ) && strtolower( $entry_ref_code ) === strtolower( $referral_code ) ) ) {
 					$ledger_conversions++;
@@ -1529,7 +1943,6 @@ class Card_Vault_API {
 			'/' . self::NAMESPACE . '/auth/login',
 			'/' . self::NAMESPACE . '/auth/register',
 			'/' . self::NAMESPACE . '/auth/me',
-			'/' . self::NAMESPACE . '/auth/logout',
 		);
 
 		if ( in_array( $route, $auth_routes, true ) && is_wp_error( $error ) && 'rest_cookie_invalid_nonce' === $error->get_error_code() ) {

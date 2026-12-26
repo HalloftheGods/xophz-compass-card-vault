@@ -13,12 +13,93 @@ if ( ! defined( 'WPINC' ) ) {
 class Card_Vault_Gemini {
 
 	/**
+	 * Supported inline image MIME types for multimodal Gemini requests.
+	 */
+	const ALLOWED_IMAGE_MIMES = array(
+		'image/jpeg',
+		'image/png',
+		'image/webp',
+		'image/gif',
+	);
+
+	/**
 	 * Retrieve the Gemini API key from the core Google connector (Settings > Connectors).
 	 *
 	 * @return string
 	 */
 	public static function get_api_key() {
 		return Card_Vault_Connectors::get_key( Card_Vault_Connectors::GOOGLE );
+	}
+
+	/**
+	 * Normalize a raw base64 or data-URI image string into a Gemini inlineData part.
+	 *
+	 * @param string $raw_image    Base64 string or data URI.
+	 * @param string $default_mime Fallback MIME type when not present in data URI.
+	 * @return array{inlineData:array{mimeType:string,data:string}}
+	 */
+	public static function build_inline_image_part( string $raw_image, string $default_mime = 'image/jpeg' ): array {
+		$mime_type  = in_array( strtolower( $default_mime ), self::ALLOWED_IMAGE_MIMES, true )
+			? strtolower( $default_mime )
+			: 'image/jpeg';
+		$clean_data = trim( $raw_image );
+
+		if ( preg_match( '/^data:([a-zA-Z0-9.+\/-]+);base64,(.+)$/s', $clean_data, $matches ) ) {
+			$detected = strtolower( trim( $matches[1] ) );
+			if ( in_array( $detected, self::ALLOWED_IMAGE_MIMES, true ) ) {
+				$mime_type = $detected;
+			}
+			$clean_data = $matches[2];
+		} elseif ( false !== strpos( $clean_data, 'base64,' ) ) {
+			$clean_data = substr( $clean_data, strpos( $clean_data, 'base64,' ) + 7 );
+		}
+
+		return array(
+			'inlineData' => array(
+				'mimeType' => $mime_type,
+				'data'     => $clean_data,
+			),
+		);
+	}
+
+	/**
+	 * Assemble multimodal Gemini parts for optical card grading, including optional macro photos.
+	 *
+	 * @param string   $front_image    Required front card image (base64 or data URI).
+	 * @param string   $back_image     Optional back card image (base64 or data URI).
+	 * @param string[] $corner_images  Optional close-up corner macro images.
+	 * @param string[] $surface_images Optional close-up surface macro images.
+	 * @param string   $prompt_text    Grading prompt instruction.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function build_grade_parts(
+		string $front_image,
+		string $back_image,
+		array $corner_images,
+		array $surface_images,
+		string $prompt_text
+	): array {
+		$parts = array(
+			self::build_inline_image_part( $front_image ),
+		);
+
+		if ( '' !== trim( $back_image ) ) {
+			$parts[] = self::build_inline_image_part( $back_image );
+		}
+
+		foreach ( array_values( $corner_images ) as $idx => $corner_image ) {
+			$parts[] = array( 'text' => sprintf( 'Macro corner inspection photo %d:', $idx + 1 ) );
+			$parts[] = self::build_inline_image_part( $corner_image );
+		}
+
+		foreach ( array_values( $surface_images ) as $idx => $surface_image ) {
+			$parts[] = array( 'text' => sprintf( 'Macro surface inspection photo %d:', $idx + 1 ) );
+			$parts[] = self::build_inline_image_part( $surface_image );
+		}
+
+		$parts[] = array( 'text' => $prompt_text );
+
+		return $parts;
 	}
 
 	/**

@@ -47,12 +47,16 @@ require_once XOPHZ_COMPASS_CARD_VAULT_PATH . 'includes/class-card-vault-sku-gene
 require_once XOPHZ_COMPASS_CARD_VAULT_PATH . 'includes/class-card-vault-image-cache.php';
 require_once XOPHZ_COMPASS_CARD_VAULT_PATH . 'includes/class-card-vault-hookshot-bridge.php';
 require_once XOPHZ_COMPASS_CARD_VAULT_PATH . 'includes/class-card-vault-catalog-rest.php';
+require_once XOPHZ_COMPASS_CARD_VAULT_PATH . 'includes/class-card-vault-license.php';
 require_once XOPHZ_COMPASS_CARD_VAULT_PATH . 'includes/class-card-vault-api.php';
 require_once XOPHZ_COMPASS_CARD_VAULT_PATH . 'admin/class-card-vault-admin.php';
 require_once XOPHZ_COMPASS_CARD_VAULT_PATH . 'public/class-card-vault-public.php';
 
 // Register Card Vault connectors (Stripe publishable key, Cloudflare Turnstile) with Settings > Connectors.
 Card_Vault_Connectors::init();
+
+// Register Card Vault license product definition with Gatekeeper when active.
+Card_Vault_License::init();
 
 // WP-CLI commands
 if ( defined( 'WP_CLI' ) && WP_CLI ) {

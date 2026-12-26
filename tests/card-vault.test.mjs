@@ -71,13 +71,10 @@ const PUBLIC_ROUTE_ALLOWLIST = {
   'api /showcase/(?P<slug>[^/]+)/bid': 'Visiting vendors submit bids without an account; handler must validate input.',
   'api /settings/community#0': 'Read side of community settings is shown to logged-out visitors; the write side is dealer only.',
   'api /pos/config': 'POS client bootstrap configuration; read only.',
-  'api /pos/verify-payment': 'Stripe success page calls it without login; the handler settles only an order whose stored session id Stripe confirms (see comment in source).',
   'api /products#0': 'Public shop product listing; creation (second handler) is dealer only.',
-  'api /license/checkout': 'Anonymous buyers start a licence checkout session; handler must validate input.',
-  'api /referrals/summary': 'Permission layer is open; the handler is expected to scope data to the requester.',
+  'api /license/checkout': 'Anonymous buyers start a licence checkout session; handler is rate limited and validates input.',
   'api /auth/login': 'Login endpoint has to be reachable before a session exists.',
   'api /auth/register': 'Registration endpoint has to be reachable before a session exists.',
-  'api /auth/logout': 'Logout endpoint; harmless without a session.',
   'api /auth/me': 'Session probe; reports logged-out state to anonymous callers.',
   'catalog /catalog/cards/(?P<id>[a-zA-Z0-9-_]+)/image': 'Card images are embedded by img tags, which cannot send auth headers.',
   'catalog /catalog/status': 'Catalog import status for the public catalog UI; read only.',
@@ -202,10 +199,10 @@ describe('Card Vault Submodule Tests', () => {
       }
     });
 
-    it('route counts match the audited source (32 api, 20 catalog)', () => {
+    it('route counts match the audited source (34 api, 20 catalog)', () => {
       const count = (label) => REST_SOURCES.filter((s) => s.label === label)
         .reduce((n, s) => n + parseRestRoutes(readSourceFile(s.file)).length, 0);
-      assert.strictEqual(count('api'), 32);
+      assert.strictEqual(count('api'), 34);
       assert.strictEqual(count('catalog'), 20);
     });
 
