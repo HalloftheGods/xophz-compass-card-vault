@@ -5,6 +5,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [2026-12-26]
 
+### Added
+- **Extensionless dynamic Web App Manifest (`Card_Vault_Public::handle_manifest`, #8207)**: `<mount>web-manifest` serves a valid `application/manifest+json` response at priority 0 with mount-aligned `id`/`start_url`/`scope`, dynamic WordPress site title, `#04070e` theme/background colors, hash-router shortcuts, and real `public/dist/` icon paths so the live host never 404s on manifest or icon assets. Tests: `tests/pwa-manifest.test.mjs`.
+
+### Fixed
+- **Head rewriting and early install-prompt capture (`Card_Vault_Public::rewrite_pwa_head`, #8207)**: `filter_html_output()` rewrites single-line and multi-line relative `manifest.webmanifest`, `favicon.*`, and `icons/*` links to real endpoints and injects an idempotent `<head>` listener capturing `beforeinstallprompt` and `appinstalled` before the app bundle loads. `handle_service_worker()` now also sends `Service-Worker-Allowed: <mount>`.
+
 ### Fixed
 - **Prices are refreshed every day (`Card_Vault_Catalog_Crawler`, #8186)**: the daily job skipped every set already in the catalog, so a set was priced once and never again. It now re-imports each set last stored before today's 21:00 UTC slot (tcgcsv.com publishes shortly after 20:00 UTC), Pokemon first. One cron tick imports sets for up to 25 seconds with a 0.25 second pause between them, a failed set ends the tick, and a run whose next tick was lost is picked up by the next daily job. An event scheduled for the old hour is moved. A paused crawler stays paused.
 - **Price history stores changes only (`Card_Vault_Price_History::only_changed`, #8186)**: a card gets a new row when its price moved by at least 1% and 5 cents since the last recorded one. The portfolio chart starts from each card's last price before the selected window.

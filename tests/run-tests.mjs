@@ -27,6 +27,7 @@ import './dealer-hq-clawback.test.mjs';
 import './admin-settings.test.mjs';
 import './activator-upgrade.test.mjs';
 import './service-worker.test.mjs';
+import './pwa-manifest.test.mjs';
 import './daily-price-refresh.test.mjs';
 import './rest-contracts.test.mjs';
 
