@@ -28,6 +28,11 @@ class Card_Vault_Public {
 	const DEV_PORT = 8092;
 
 	/**
+	 * Address of the offline worker under each mount (see handle_service_worker).
+	 */
+	const SW_SLUG = 'service-worker';
+
+	/**
 	 * Consolidated Dev Proxy instance.
 	 *
 	 * @var Xophz_Compass_Dev_Proxy|null
@@ -61,6 +66,87 @@ class Card_Vault_Public {
 		}
 
 		add_action( 'template_redirect', array( $this, 'handle_checkout_pages' ), 0 );
+		add_action( 'template_redirect', array( $this, 'handle_service_worker' ), 0 );
+	}
+
+	/**
+	 * Serve the offline worker next to the app page, so its scope covers the app.
+	 *
+	 * The address has no extension: the live host answers unknown .js addresses with its
+	 * own 404 before WordPress runs. Priority 0 beats the trailing-slash redirect, which
+	 * browsers refuse for worker scripts.
+	 */
+	public function handle_service_worker(): void {
+		$request_path = (string) wp_parse_url( $_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH );
+		if ( ! self::is_service_worker_path( $request_path, self::get_mount_paths() ) ) {
+			return;
+		}
+
+		$file   = XOPHZ_COMPASS_CARD_VAULT_PATH . 'public/dist/sw.js';
+		$source = is_readable( $file ) ? file_get_contents( $file ) : false;
+		if ( false === $source ) {
+			status_header( 404 );
+			exit;
+		}
+
+		$dist_path = (string) wp_parse_url( rtrim( XOPHZ_COMPASS_CARD_VAULT_URL, '/' ) . '/public/dist/', PHP_URL_PATH );
+
+		status_header( 200 );
+		header( 'Content-Type: application/javascript; charset=UTF-8' );
+		header( 'Cache-Control: no-cache, no-store, must-revalidate' );
+		header( 'X-Content-Type-Options: nosniff' );
+		echo self::prepare_service_worker( $source, $dist_path ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		exit;
+	}
+
+	/**
+	 * Paths the app is mounted at, each ending in a slash.
+	 *
+	 * @return array<int, string>
+	 */
+	private static function get_mount_paths(): array {
+		$home   = trailingslashit( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ) );
+		$slug   = trim( (string) get_option( 'xophz_compass_card_vault_custom_slug', 'card-vault' ), '/' );
+		$mode   = get_option( 'xophz_compass_card_vault_load_mode', 'routes_only' );
+		$mounts = '' !== $slug ? array( $home . $slug . '/' ) : array();
+
+		if ( 'homepage' === $mode ) {
+			$mounts[] = $home;
+		} elseif ( 'specific_page' === $mode ) {
+			$permalink = get_permalink( (int) get_option( 'xophz_compass_card_vault_load_page_id', 0 ) );
+			if ( $permalink ) {
+				$mounts[] = trailingslashit( (string) wp_parse_url( $permalink, PHP_URL_PATH ) );
+			}
+		}
+
+		return $mounts;
+	}
+
+	/**
+	 * Whether a request path is the offline worker of one of the given mounts.
+	 *
+	 * @param string             $request_path Request path without the query string.
+	 * @param array<int, string> $mounts       Mount paths ending in a slash.
+	 * @return bool
+	 */
+	public static function is_service_worker_path( string $request_path, array $mounts ): bool {
+		foreach ( $mounts as $mount ) {
+			if ( $mount . self::SW_SLUG === $request_path ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Point the built worker at the folder holding the built files.
+	 *
+	 * @param string $source    Contents of the built sw.js.
+	 * @param string $dist_path URL path of public/dist/, ending in a slash.
+	 * @return string
+	 */
+	public static function prepare_service_worker( string $source, string $dist_path ): string {
+		return str_replace( '__DIST_BASE__', $dist_path, $source );
 	}
 
 	/**

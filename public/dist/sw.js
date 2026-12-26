@@ -1,75 +1,119 @@
 /**
  * My Card Vault - Progressive Web App Service Worker
- * Version: card-vault-pwa-v1
  *
- * Provides offline shell caching, stale-while-revalidate caching for static assets,
- * and seamless offline app loading for show floor / convention use.
+ * Stores the whole app at install so it opens with no network (show floor and
+ * convention use), and keeps recently viewed images and fonts.
  *
  * Strict Hygiene: Zero em dashes (hyphens or colons only).
  */
 
-// 29e7d4f479dc is replaced with the build hash by the stampServiceWorker plugin
+// 67aa63c31ea1 is replaced with the build hash by the stampServiceWorker plugin
 // in vite.config.ts, so every deploy changes this file, reinstalls the worker and
 // lets activate delete the previous cache. Unstamped (dev) it stays a literal.
-const CACHE_NAME = 'card-vault-pwa-v3-29e7d4f479dc';
+const CACHE_PREFIX = 'card-vault-pwa-';
+const CACHE_NAME = 'card-vault-pwa-v4-67aa63c31ea1';
+// Images and fonts picked up while browsing. Kept apart from the app's own files so a
+// logout can drop them without losing the offline app. Pictures from other sites that
+// do not allow reading (no CORS) are not stored and need a connection.
+const RUNTIME_CACHE = `${CACHE_NAME}-runtime`;
 
-// './' is deliberately not precached: the server renders it per user (nonce,
-// email, role), so a shared device must never replay it offline.
+// WordPress serves this script next to the app page and fills in the path of the
+// built files (Card_Vault_Public::prepare_service_worker). Served as a plain file
+// (dev server, standalone host) the built files sit beside it.
+const SERVED_BASE = '__DIST_BASE__';
+const DIST_BASE = SERVED_BASE.startsWith('/') ? SERVED_BASE : './';
+const SHELL_URL = `${DIST_BASE}index.html`;
+
+// Every built script, style and font, filled in by stampServiceWorker. All of them
+// are needed: a page the user has not opened yet must still open offline.
+const BUILD_ASSETS = ["assets/AIGradingModal-C4PNMstY.js","assets/AppSettingsSection-BL4JTDRz.css","assets/AppSettingsSection-DQFX4spf.js","assets/AppSplashPage-ClaorrHt.css","assets/AppSplashPage-OuVRQJOM.js","assets/BackupExportModal-ERdFv4L5.js","assets/BuyerPortalSection-YBT16jff.js","assets/CameraScannerView-1_UV6tR9.css","assets/CameraScannerView-yxAKzRLq.js","assets/CardDatabaseLinkPickerModal-CrN3L-fy.js","assets/CardDetailModal-5oFmCvC_.css","assets/CardDetailModal-CRcxkvEA.js","assets/CardDetailNotes-CFqeNIDT.js","assets/CardShowBidBoard-C9hbUrU-.js","assets/CardShowPosModal-DFD7_ySz.js","assets/CardVaultLicenseModal-DcZnbLnB.js","assets/CardsDatabaseSection-BSMbWk2-.css","assets/CardsDatabaseSection-DPhUS95Q.js","assets/CatalogLayoutTemplate-C3SOTlIz.css","assets/CatalogLayoutTemplate-DVdGSGbj.js","assets/ConditionPill-ByGcqsl7.js","assets/ConsignmentHub-C1X0c6Et.css","assets/ConsignmentHub-CSDeYzAB.js","assets/ConsignmentIntakeModal-C4AYfkId.js","assets/ConsignorProfileModal-YuhyCjsf.js","assets/FullCollectionOfferModal-BWTfX64M.js","assets/GradingAnalyzingState-BWIpERbU.js","assets/ImportCsvModal--mYs84MX.js","assets/IntakeAppraisalDesk-De-M3Sm7.js","assets/InterestDeskSection-BrKyPM_W.js","assets/InventoryCatalogSection-7drrMU2b.css","assets/InventoryCatalogSection-DU2jCZ3i.js","assets/LabelPrintModal-cTStvkxc.js","assets/LabelStudioSection-D0oKsLmF.js","assets/LicenseSuccessModal-Khny0qeG.js","assets/LotBuyoutModal-iaIv3mSS.js","assets/LotBuyoutSection-tcVy7h2m.js","assets/MarketAnalyticsModal-C01De2Sx.js","assets/MarketAnalyticsSection-DNlJkmhG.js","assets/MarketRepricerTab-F7vmvwWG.js","assets/NavigationControlsSettings-Cj9ZVFK0.js","assets/PaginationControls-BJ4p8iw6.css","assets/PaginationControls-DWGj1WMY.js","assets/PortfolioPage-DjwQkucs.js","assets/PortfolioQRCodeModal-CZqwvb64.css","assets/PortfolioQRCodeModal-CdHNi9jj.js","assets/PortfolioQrPage-CupP3CUO.js","assets/PwaInstallModal-DXjpgC-i.js","assets/QrPrintSign-CzXGk3WZ.js","assets/QrPrintSign-DmDUnuht.css","assets/QuickAddModal-CTIjrfwC.js","assets/SalesPayoutLedger-fx9Kk5Jj.js","assets/ScanHistoryDrawer-CeArs15W.js","assets/ScanHistorySection-CJ7Yc0Sa.js","assets/SetSelectorModal-D33Mxkbn.js","assets/ShopSettingsModal-BRLl9M1V.js","assets/ShowModeKiosk-CAfsFCWl.js","assets/ShowModeKiosk-DtqzaT0Y.css","assets/StandardMarketingConditionsModal-CyS_Scj0.js","assets/SyncBackupSection-D2qdJkBV.js","assets/TurnkeySiteModal-PF2iJfbv.js","assets/UserLoginModal-BAh7O0gM.css","assets/UserLoginModal-DIYnI_ei.js","assets/UserProfileSection-CcZeC8h7.css","assets/UserProfileSection-u2TmaxlG.js","assets/UserRegisterModal-BX81Vyyi.js","assets/UserRegisterModal-DIKFlWic.css","assets/VAvatar-C-SI0TYT.css","assets/VAvatar-DxwzoiE_.js","assets/VBtn-CFa_g3Ib.css","assets/VBtn-DSPQWyqn.js","assets/VCheckboxBtn-CLwLRJr9.js","assets/VChip-CsttFkG0.js","assets/VChip-Di9u98-t.css","assets/VDefaultsProvider-Dsb-6CrI.js","assets/VDivider-B-1g0EAa.js","assets/VDivider-BeM1gRhl.css","assets/VIcon-CH4lNufO.css","assets/VIcon-DQJdDGMj.js","assets/VImg-BWluqFyb.css","assets/VImg-RBkmMW_0.js","assets/VOverlay-CKBxglwy.css","assets/VOverlay-CtszHh-k.js","assets/VProgressCircular-Cg1AN1Pe.js","assets/VProgressCircular-D4B5vCxb.css","assets/VRow-BD0Cty8I.js","assets/VRow-Dd63ltWq.css","assets/VSelect-BSchYAzu.js","assets/VSelect-BtorSc42.css","assets/VSelectionControl-B0tHhXeu.js","assets/VSelectionControl-CgKG0efP.css","assets/VSheet-B7Vm5FyN.css","assets/VSheet-Cr5liByH.js","assets/VSlideGroup-DaWJ4eu0.js","assets/VSlideGroup-hNb4GLXw.css","assets/VTextField-DebeFakL.js","assets/_plugin-vue_export-helper-BDNMzG2s.js","assets/api-iTd4_A8W.js","assets/arrow-up-down-B6PaoQGq.js","assets/arrow-up-right-CaEj8g9C.js","assets/autofocus-B_mCXygr.css","assets/autofocus-C2BmW6UK.js","assets/award-C7xB-cE5.js","assets/barcode-card-resolver-BND1XirA.js","assets/calculations-ClVhJIQ7.js","assets/camera-off-CQ7PEm6n.js","assets/catalog-EkFJFJks.js","assets/chart-no-axes-column-DFjRfMlB.js","assets/check-B5SEuWik.js","assets/chevron-right-Cops-QuH.js","assets/circle-check-Ay9giBhT.js","assets/circle-x-Bgfyfij1.js","assets/community-BlEfWRfJ.js","assets/consignors-B9-CC-T5.js","assets/createSimpleFunctional-BNMC7KN3.js","assets/debug-Ducb4MM9.js","assets/deepEqual-G9hMHUz7.js","assets/delimited-rows-D9HJGLfP.js","assets/display-DlS6cHDf.js","assets/easing-BmLXyLe7.js","assets/echarts-B9UZz6rY.js","assets/external-link-BwV4wkFx.js","assets/eye-BIva7pLd.js","assets/eye-off-Du3LH-tU.js","assets/focusTrap-KAfYOx5-.js","assets/forwardRefs-hDU92CBu.js","assets/forwardRefs-r2VCPtYV.css","assets/funnel-vnBfmiaC.js","assets/globe-AFxeozW0.js","assets/group-C9TxCgih.js","assets/http-client-C230BLpG.js","assets/index-80vFJOoO.js","assets/index-CKF-Q-Pe.css","assets/info-C_TQ9Sm7.js","assets/intersect-STHdgRx6.js","assets/inventory-CUf_3uA7.js","assets/label-print-Dm51irfR.css","assets/label-print-Rzhf-vI4.js","assets/layers-BSsCXVio.js","assets/layout-BAX8fd9N.js","assets/layout-grid-fy9-4YHg.js","assets/lazy-CoO3IkwH.js","assets/license-3koyrPtJ.js","assets/list-B2U-X-Mf.js","assets/loader-CLetwFKy.js","assets/loader-KetB1dC_.css","assets/loader-circle-BQADV7BJ.js","assets/lot-buyout-CYKUnJc3.js","assets/mail-DUypx8Am.js","assets/map-pin-bBw0bbp1.js","assets/market-links-B01Hejhw.js","assets/minimize-2-CA-x3dvX.js","assets/minus-BHX78mQ3.js","assets/o-card-detail-page-DvgPOH12.css","assets/o-card-detail-page-L2ioIMmv.js","assets/o-pokedex-section-B84BJI6J.js","assets/o-pokedex-section-C16VNivs.css","assets/offlineQueue-0yB9uL5Z.js","assets/package-plus-CtoA1Ufb.js","assets/palette-CuGHwfWa.js","assets/pencil-CyqmnuVl.js","assets/percent-DKqb82YQ.js","assets/phone-DamMSu0j.js","assets/pinia-BrS09uEM.js","assets/plus-CAleg3UV.js","assets/resizeObserver-NIfk9SWI.js","assets/ripple-CJI50hIQ.css","assets/ripple-VIQoZm8w.js","assets/rolldown-runtime-BLXQ4ufn.js","assets/rotate-ccw-BIJArsl5.js","assets/router-BMNTK7jw.js","assets/runtime-core.esm-bundler-BPa6C7Ip.js","assets/runtime-dom.esm-bundler-CkH_LeWn.js","assets/salesLedger-s0MIpG-i.js","assets/scopeId-Cto_jYhE.js","assets/share-2-eSm1khtS.js","assets/shield-check-C4Q9eByM.js","assets/shield-exclamation-point-YpfgVq18.js","assets/sliders-horizontal-C3Ln8_ZF.js","assets/sqlite-card-mapper-X6pNVTP2.js","assets/square-check-big-DaYq9FJK.js","assets/ssrBoot-C3cU-tL1.js","assets/star-OGwXSh1E.js","assets/storage-Cl5zhl3N.js","assets/tag-DImTo9wj.js","assets/transition-4rB3TbwX.js","assets/transitions-CcNNbabp.js","assets/trending-down-44V-53bL.js","assets/trending-up-CPAICeh3.js","assets/triangle-exclamation-point-BwMRvnkB.js","assets/useAppEdition-CiN1I_z1.js","assets/usePredicateFilter-Y2U59noA.js","assets/useSharedController-DJI3WjeY.js","assets/useSubpageBottomNav-CEo6vcre.js","assets/useTimeoutFn-BssqPnct.js","assets/useToast-B6lukif9.js","assets/useTurnstile-yKvXJyM7.js","assets/useVaultModals-CYaKCG7G.js","assets/v-trade-desk-CR4u8vE4.css","assets/v-trade-desk-CjfuWvVX.js","assets/variant-ZWP_fs1m.js","assets/vue-router-BACuP-55.js","assets/wallet-C6r_ANN1.js","assets/wifi-off-CDiEuEeu.js"];
+
+// The app page itself is deliberately not precached: the server renders it per user
+// (nonce, email, role), so a shared device must never replay it offline.
 const CORE_ASSETS = [
-  './index.html',
-  './manifest.webmanifest',
-  './manifest.json',
-  './favicon.ico',
-  './favicon.svg',
-  './assets/icon.svg',
-  './icons/favicon-32x32.png',
-  './icons/favicon-16x16.png',
-  './icons/icon-192x192.png',
-  './icons/icon-512x512.png',
-  './icons/icon-maskable-192x192.png',
-  './icons/icon-maskable-512x512.png',
-  './icons/apple-touch-icon.png'
+  'manifest.webmanifest',
+  'manifest.json',
+  'favicon.ico',
+  'favicon.svg',
+  'assets/icon.svg',
+  'icons/favicon-32x32.png',
+  'icons/favicon-16x16.png',
+  'icons/icon-192x192.png',
+  'icons/icon-512x512.png',
+  'icons/icon-maskable-192x192.png',
+  'icons/icon-maskable-512x512.png',
+  'icons/apple-touch-icon.png'
 ];
 
 // All listeners below are bound to this controller's signal so they can be
 // removed together via lifecycle.abort(). The worker never calls abort() itself:
 // the browser discards listeners when it terminates the worker.
 const lifecycle = new AbortController();
-// 1. Install Event: Cache Core App Shell
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(async (cache) => {
-      // Use map with individual catches to prevent a single missing asset from breaking install
-      const cachePromises = CORE_ASSETS.map(async (url) => {
-        try {
-          const response = await fetch(url, { cache: 'no-cache' });
-          if (response.ok) {
-            await cache.put(url, response);
-          }
-        } catch (err) {
-          const reason = err instanceof Error ? err.message : String(err);
-          void reason;
-        }
-      });
-      await Promise.allSettled(cachePromises);
-    }).catch(() => {}).then(() => self.skipWaiting())
+
+async function precacheFile(cache, url, options) {
+  const response = await fetch(url, options);
+  if (!response.ok) throw new Error(`Precache failed (${response.status}): ${url}`);
+  await cache.put(url, response);
+}
+
+// The shell's relative links would resolve against the page it stands in for, so
+// they are pointed at the built files.
+async function precacheShell(cache) {
+  const response = await fetch(SHELL_URL, { cache: 'no-cache' });
+  if (!response.ok) throw new Error(`Precache failed (${response.status}): ${SHELL_URL}`);
+  const html = (await response.text())
+    .replace(/\b(src|href)="(?![a-z]+:|\/|#)(?:\.\/)?([^"]+)"/gi, `$1="${DIST_BASE}$2"`);
+  await cache.put(SHELL_URL, new Response(html, {
+    status: 200,
+    headers: { 'Content-Type': 'text/html; charset=UTF-8' }
+  }));
+}
+
+// Other apps on this origin have their own caches, so only this app's are touched.
+async function deleteOwnCaches(keep) {
+  const names = await caches.keys();
+  await Promise.all(
+    names
+      .filter((name) => name.startsWith(CACHE_PREFIX) && !keep.includes(name))
+      .map((name) => caches.delete(name))
   );
+}
+
+function storeRuntimeCopy(request, response) {
+  if (!response || response.status !== 200) return;
+  const clone = response.clone();
+  caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, clone)).catch(() => {});
+}
+
+// 1. Install Event: store the whole app. A missing app file fails the install, so the
+// previous worker and its complete cache stay in use. Icons are optional.
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    try {
+      const cache = await caches.open(CACHE_NAME);
+      await Promise.all([
+        precacheShell(cache),
+        ...BUILD_ASSETS.map((file) => precacheFile(cache, `${DIST_BASE}${file}`))
+      ]);
+      await Promise.allSettled(
+        CORE_ASSETS.map((file) => precacheFile(cache, `${DIST_BASE}${file}`, { cache: 'no-cache' }))
+      );
+    } catch (err) {
+      await caches.delete(CACHE_NAME);
+      throw err;
+    }
+    await self.skipWaiting();
+  })());
 }, { signal: lifecycle.signal });
 
 // 2. Activate Event: Clean up outdated caches and claim clients
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames
-          .filter((name) => name !== CACHE_NAME)
-          .map((name) => caches.delete(name))
-      );
-    }).catch(() => {}).then(() => self.clients.claim())
+    deleteOwnCaches([CACHE_NAME, RUNTIME_CACHE]).catch(() => {}).then(() => self.clients.claim())
   );
 }, { signal: lifecycle.signal });
 
-// 3. Fetch Event: Network-First for Navigation, Stale-While-Revalidate for Assets
+// 3. Fetch Event: network for pages, stored copies for static files
 self.addEventListener('fetch', (event) => {
   const { request } = event;
 
@@ -85,38 +129,29 @@ self.addEventListener('fetch', (event) => {
     url.pathname.includes('/src/') ||
     url.searchParams.has('t') ||
     url.searchParams.has('v');
+  if (isViteInternal) return;
 
-  if (isViteInternal) {
-    return;
-  }
-
-  // Bypass API endpoints from aggressive offline cache
+  // The API is left to the browser: an offline request then fails as a network error,
+  // which is what the app and its offline queue already handle.
   const isApiRequest = url.pathname.includes('/wp-json/') ||
     url.pathname.includes('/api/') ||
     url.searchParams.has('rest_route');
+  if (isApiRequest) return;
 
-  if (isApiRequest) {
-    // Network-first for dynamic API with no persistent cache write
-    event.respondWith(
-      fetch(request).catch(() => {
-        return new Response(JSON.stringify({ offline: true, error: 'Offline network mode' }), {
-          status: 503,
-          headers: { 'Content-Type': 'application/json' }
-        });
-      })
-    );
-    return;
-  }
+  // When the app is the site's homepage the scope covers all of WordPress.
+  const isWordPressScreen = /\/wp-(admin\/|login\.php)/.test(url.pathname);
+  if (isWordPressScreen) return;
 
   // HTML Navigation Requests: network only. The response is per-user HTML, so it
   // is never written to the cache. Offline falls back to the user-neutral
   // precached index.html shell.
   if (request.mode === 'navigate') {
+    if (request.destination !== 'document') return;
     event.respondWith(
       fetch(request)
         .catch(async () => {
-          const fallbackIndex = await caches.match('./index.html').catch(() => null);
-          if (fallbackIndex) return fallbackIndex;
+          const shell = await caches.match(SHELL_URL).catch(() => null);
+          if (shell) return shell;
 
           return new Response('Offline: Please connect to the internet to load Card Vault.', {
             status: 503,
@@ -127,58 +162,33 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static Assets (JS, CSS, Images, Fonts): Stale-While-Revalidate
+  // Static files only. Anything else (for example third-party search results) is left
+  // to the browser and never cached.
   const isStaticAsset = request.destination === 'script' ||
     request.destination === 'style' ||
     request.destination === 'image' ||
     request.destination === 'font' ||
     url.pathname.match(/\.(js|css|png|jpg|jpeg|svg|webp|woff|woff2|ttf|ico)$/i);
+  if (!isStaticAsset) return;
 
-  if (isStaticAsset) {
-    event.respondWith(
-      caches.match(request).then((cachedResponse) => {
-        if (cachedResponse) {
-          // Stale-while-revalidate background refresh
-          fetch(request)
-            .then((networkResponse) => {
-              if (networkResponse && networkResponse.status === 200) {
-                const clone = networkResponse.clone();
-                caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => {});
-              }
-            })
-            .catch(() => {});
-          return cachedResponse;
-        }
+  event.respondWith((async () => {
+    const stored = await caches.match(request, { ignoreVary: true }).catch(() => undefined);
+    // Built files carry a content hash in their name, so a stored one is current
+    const isBuiltFile = url.pathname.startsWith(`${DIST_BASE}assets/`);
+    if (stored && isBuiltFile) return stored;
 
-        // Cache miss: network fetch with cache population
-        return fetch(request)
-          .then((networkResponse) => {
-            if (networkResponse && networkResponse.status === 200) {
-              const clone = networkResponse.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => {});
-            }
-            return networkResponse;
-          })
-          .catch(async () => {
-            const fallback = await caches.match(request).catch(() => null);
-            if (fallback) return fallback;
-            return new Response('', { status: 504, statusText: 'Gateway Timeout' });
-          });
-      }).catch(() => fetch(request))
-    );
-    return;
-  }
-
-  // Default: network only. Non-app JSON (for example third-party search results)
-  // is not cached, which keeps the cache bounded to the app's own assets.
-  event.respondWith(
-    fetch(request)
-      .catch(async () => {
-        const fallback = await caches.match(request).catch(() => null);
-        if (fallback) return fallback;
-        return new Response('Network error', { status: 503, statusText: 'Service Unavailable' });
-      })
-  );
+    const fromNetwork = fetch(request).then((response) => {
+      storeRuntimeCopy(request, response);
+      return response;
+    });
+    const canAnswerNow = Boolean(stored);
+    if (canAnswerNow) {
+      // Stale-while-revalidate: answer now, refresh in the background
+      fromNetwork.catch(() => {});
+      return stored;
+    }
+    return fromNetwork.catch(() => new Response('', { status: 504, statusText: 'Gateway Timeout' }));
+  })());
 }, { signal: lifecycle.signal });
 
 // 4. Message Handler: Skip waiting trigger
@@ -186,12 +196,9 @@ self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }
-  // Sent on logout so a shared device keeps no cached content for the next user.
+  // Sent on logout so a shared device keeps no browsed content for the next user. The
+  // app's own files are the same for everyone and stay, so it still opens offline.
   if (event.data && event.data.type === 'CLEAR_CACHES') {
-    event.waitUntil(
-      caches.keys()
-        .then((names) => Promise.all(names.map((name) => caches.delete(name))))
-        .catch(() => {})
-    );
+    event.waitUntil(deleteOwnCaches([CACHE_NAME]).catch(() => {}));
   }
 }, { signal: lifecycle.signal });
