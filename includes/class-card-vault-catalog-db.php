@@ -757,7 +757,7 @@ class Card_Vault_Catalog_DB {
 							'pricingSource'  => $row['pricing_source'] ?? 'tcgcsv',
 							'psa8Price'      => round( (float) $row['market_price'] * 0.90, 2 ),
 							'psa7Price'      => round( (float) $row['market_price'] * 0.72, 2 ),
-							'lastUpdated'    => ! empty( $row['updated_at'] ) ? date( 'Y-m-d', (int) $row['updated_at'] ) : gmdate( 'Y-m-d' ),
+							'lastUpdated'    => ! empty( $row['updated_at'] ) ? gmdate( 'c', (int) $row['updated_at'] ) : '',
 						);
 						$results[ $row['id'] ] = $pricing;
 						// A product can have several printings; the tcgplayer_id key keeps the first one written.
@@ -809,7 +809,7 @@ class Card_Vault_Catalog_DB {
 								'pricingSource'  => $row['pricing_source'] ?? 'tcgcsv',
 								'psa8Price'      => round( (float) $row['market_price'] * 0.90, 2 ),
 								'psa7Price'      => round( (float) $row['market_price'] * 0.72, 2 ),
-								'lastUpdated'    => ! empty( $row['updated_at'] ) ? date( 'Y-m-d', (int) $row['updated_at'] ) : gmdate( 'Y-m-d' ),
+								'lastUpdated'    => ! empty( $row['updated_at'] ) ? gmdate( 'c', (int) $row['updated_at'] ) : '',
 							);
 							if ( ! isset( $results[ $row['id'] ] ) ) {
 								$results[ $row['id'] ] = $pricing;

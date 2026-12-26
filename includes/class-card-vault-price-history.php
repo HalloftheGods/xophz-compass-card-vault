@@ -18,6 +18,10 @@ if ( ! defined( 'ABSPATH' ) && ! defined( 'WPINC' ) ) {
 
 class Card_Vault_Price_History {
 
+	/** A price is recorded again once it moved by at least this share and this many dollars. */
+	const MIN_CHANGE_RATIO = 0.01;
+	const MIN_CHANGE_USD   = 0.05;
+
 	const TABLE_NAME = 'card_vault_price_history';
 
 	/**
@@ -130,6 +134,44 @@ class Card_Vault_Price_History {
 		) );
 
 		return false !== $res;
+	}
+
+	/**
+	 * Keep the snapshots worth storing: a card's first price, and prices that moved since the last
+	 * recorded one. Compared with the last recorded price, not yesterday's, so slow drift is
+	 * recorded once it adds up. Snapshots without a market price are dropped.
+	 *
+	 * @param array $snapshots Rows with card_id and raw_market.
+	 * @return array Subset of $snapshots.
+	 */
+	public static function only_changed( array $snapshots ): array {
+		global $wpdb;
+		$table = self::get_table_name();
+		$last  = array();
+
+		foreach ( array_chunk( array_column( $snapshots, 'card_id' ), 200 ) as $ids ) {
+			$in   = implode( ',', array_fill( 0, count( $ids ), '%s' ) );
+			$rows = $wpdb->get_results( $wpdb->prepare(
+				"SELECT h.card_id, h.raw_market FROM {$table} h
+				 INNER JOIN (
+				   SELECT card_id, MAX(recorded_date) AS last_date FROM {$table}
+				   WHERE card_id IN ({$in}) AND raw_market > 0 GROUP BY card_id
+				 ) l ON l.card_id = h.card_id AND l.last_date = h.recorded_date",
+				$ids
+			), ARRAY_A );
+			foreach ( $rows ?: array() as $row ) {
+				$last[ (string) $row['card_id'] ] = (float) $row['raw_market'];
+			}
+		}
+
+		return array_values( array_filter( $snapshots, function ( $row ) use ( $last ) {
+			$price = (float) $row['raw_market'];
+			if ( $price <= 0 ) {
+				return false;
+			}
+			$known = $last[ (string) $row['card_id'] ] ?? null;
+			return null === $known || round( abs( $price - $known ), 2 ) >= max( self::MIN_CHANGE_USD, $known * self::MIN_CHANGE_RATIO );
+		} ) );
 	}
 
 	/**
@@ -345,12 +387,32 @@ class Card_Vault_Price_History {
 		$card_ids     = array_keys( $card_map );
 		$by_date      = array(); // date => card_id => [raw_market, psa_10]
 		$daily_totals = array();
+		$last_price   = array(); // card_id => [raw_market, psa_10], carried forward day by day
+		$cost_priced  = array();
 
 		// Query history rows in chunks of 100
 		$chunks = array_chunk( $card_ids, 100 );
 		foreach ( $chunks as $chunk ) {
 			$placeholders = implode( ',', array_fill( 0, count( $chunk ), '%s' ) );
 			$params       = array_merge( $chunk, array( $cutoff_date ) );
+
+			// Only price changes are stored, so a steady card may have its last row before the window.
+			$before = $wpdb->get_results( $wpdb->prepare(
+				"SELECT h.card_id, h.raw_market, h.psa_10 FROM {$table} h
+				 INNER JOIN (
+				   SELECT card_id, MAX(recorded_date) AS last_date FROM {$table}
+				   WHERE card_id IN ({$placeholders}) AND recorded_date < %s GROUP BY card_id
+				 ) l ON l.card_id = h.card_id AND l.last_date = h.recorded_date",
+				$params
+			), ARRAY_A );
+			foreach ( $before ?: array() as $r ) {
+				$cid = (string) $r['card_id'];
+				if ( isset( $card_map[ $cid ] ) ) {
+					$last_price[ $cid ]  = array( (float) $r['raw_market'], (float) $r['psa_10'] );
+					$cost_priced[ $cid ] = (float) $card_map[ $cid ]['cost'];
+				}
+			}
+
 			$sql          = $wpdb->prepare(
 				"SELECT card_id, recorded_date, raw_market, psa_10
 				 FROM {$table}
@@ -377,8 +439,6 @@ class Card_Vault_Price_History {
 		// Carry each card's last known prices forward so a date never values
 		// only the cards whose group happened to be crawled that day. The cost
 		// basis on each date covers the same cards that have a price by then.
-		$last_price  = array();
-		$cost_priced = array();
 		foreach ( $by_date as $dt => $day_rows ) {
 			foreach ( $day_rows as $cid => $prices ) {
 				$last_price[ $cid ]  = $prices;

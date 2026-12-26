@@ -515,7 +515,7 @@ class Card_Vault_Catalog_Importer {
 			}
 
 			if ( ! empty( $history_snapshots ) && class_exists( 'Card_Vault_Price_History' ) ) {
-				Card_Vault_Price_History::record_batch_snapshots( $history_snapshots );
+				Card_Vault_Price_History::record_batch_snapshots( Card_Vault_Price_History::only_changed( $history_snapshots ) );
 			}
 
 			if ( ! empty( $cards_batch ) ) {
@@ -706,7 +706,6 @@ class Card_Vault_Catalog_Importer {
 		Card_Vault_Catalog_DB::ensure_database();
 		$cards_table       = Card_Vault_Catalog_DB::get_table_name();
 		$start_time        = microtime( true );
-		$now               = time();
 		$matched_count     = 0;
 		$history_snapshots = array();
 
@@ -772,14 +771,12 @@ class Card_Vault_Catalog_Importer {
 					"UPDATE {$cards_table} SET
 						psa9_price = CASE WHEN %f > 0 THEN %f ELSE psa9_price END,
 						psa10_price = CASE WHEN %f > 0 THEN %f ELSE psa10_price END,
-						pricing_source = 'pricecharting',
-						updated_at = %d
+						pricing_source = 'pricecharting'
 					WHERE id = %s",
 					$psa9,
 					$psa9,
 					$psa10,
 					$psa10,
-					$now,
 					$matched_id
 				) );
 

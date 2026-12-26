@@ -452,7 +452,7 @@ class Card_Vault_API {
 						'rawHighPrice'          => (float) ( $card_row['high_price'] ?? 0.0 ),
 						'psa9Price'             => (float) ( $card_row['psa9_price'] ?? 0.0 ),
 						'psa10Price'            => (float) ( $card_row['psa10_price'] ?? 0.0 ),
-						'lastUpdated'           => ! empty( $card_row['updated_at'] ) ? gmdate( 'c', $card_row['updated_at'] ) : gmdate( 'c' ),
+						'lastUpdated'           => ! empty( $card_row['updated_at'] ) ? gmdate( 'c', (int) $card_row['updated_at'] ) : '',
 						'source'                => $card_row['pricing_source'] ?: 'TCGPlayer',
 						'thirtyDayTrendPercent' => 0.0,
 					),

@@ -3,6 +3,15 @@
 All notable changes to this WordPress plugin submodule will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2026-12-26]
+
+### Fixed
+- **Prices are refreshed every day (`Card_Vault_Catalog_Crawler`, #8186)**: the daily job skipped every set already in the catalog, so a set was priced once and never again. It now re-imports each set last stored before today's 21:00 UTC slot (tcgcsv.com publishes shortly after 20:00 UTC), Pokemon first. One cron tick imports sets for up to 25 seconds with a 0.25 second pause between them, a failed set ends the tick, and a run whose next tick was lost is picked up by the next daily job. An event scheduled for the old hour is moved. A paused crawler stays paused.
+- **Price history stores changes only (`Card_Vault_Price_History::only_changed`, #8186)**: a card gets a new row when its price moved by at least 1% and 5 cents since the last recorded one. The portfolio chart starts from each card's last price before the selected window.
+- **A price date is the date of the price (#8186)**: `lastUpdated` is empty when a card was never priced, instead of today, and a PriceCharting graded import no longer renews the date of the raw price.
+
+Tests: `tests/daily-price-refresh.test.mjs`.
+
 ## [2026-12-25]
 
 ### Fixed

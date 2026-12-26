@@ -25,21 +25,45 @@ class Card_Vault_Catalog_Crawler {
 	const STEP_LOCK_OPTION = 'card_vault_crawler_step_lock';
 	const STEP_LOCK_TTL = 600;
 
+	/** Hour (UTC) of the daily refresh. tcgcsv.com publishes the day's prices shortly after 20:00 UTC. */
+	const DAILY_HOUR_UTC = 21;
+
+	/** Seconds one cron tick may keep starting new sets, and the pause between two sets (microseconds). */
+	const BATCH_SECONDS = 25;
+	const BATCH_PAUSE_MICROSECONDS = 250000;
+
+	/** Seconds between two cron ticks of the daily refresh. */
+	const DAILY_TICK_SECONDS = 60;
+
+	/** Pokemon, the category the app is built around, is refreshed first. */
+	const PRIORITY_CATEGORY_ID = 3;
+
 	/**
 	 * Initialize crawler cron hooks and listeners.
 	 */
 	public static function init(): void {
-		add_action( self::CRON_HOOK_STEP, array( __CLASS__, 'process_next_step' ) );
+		add_action( self::CRON_HOOK_STEP, array( __CLASS__, 'run_cron_batch' ), 10, 0 );
 		add_action( self::CRON_HOOK_DAILY, array( __CLASS__, 'handle_daily_crawler_cron' ) );
 
-		// Register daily scheduled event at 20:00 UTC if not set
-		if ( ! wp_next_scheduled( self::CRON_HOOK_DAILY ) ) {
-			$utc_epoch = strtotime( 'today 20:00:00 UTC' );
-			if ( $utc_epoch <= time() ) {
-				$utc_epoch = strtotime( 'tomorrow 20:00:00 UTC' );
-			}
-			wp_schedule_event( $utc_epoch, 'daily', self::CRON_HOOK_DAILY );
+		// An event stored by an earlier version runs at another hour, before the day's prices exist.
+		$scheduled = wp_next_scheduled( self::CRON_HOOK_DAILY );
+		if ( $scheduled && (int) gmdate( 'G', $scheduled ) !== self::DAILY_HOUR_UTC ) {
+			wp_clear_scheduled_hook( self::CRON_HOOK_DAILY );
+			$scheduled = false;
 		}
+		if ( ! $scheduled ) {
+			wp_schedule_event( self::last_daily_slot() + 86400, 'daily', self::CRON_HOOK_DAILY );
+		}
+	}
+
+	/**
+	 * Most recent daily refresh time that has passed. Prices stored before it are due again.
+	 *
+	 * @return int Unix timestamp.
+	 */
+	private static function last_daily_slot(): int {
+		$slot = gmmktime( self::DAILY_HOUR_UTC, 0, 0 );
+		return $slot <= time() ? $slot : $slot - 86400;
 	}
 
 	/**
@@ -117,9 +141,10 @@ class Card_Vault_Catalog_Crawler {
 	 * @param array<int>   $category_ids List of category IDs to crawl (empty = all).
 	 * @param bool         $force Re-import sets already in MySQL.
 	 * @param string|null  $scope_override Optional sets scope override (e.g. 5, 10, 20, 50, all).
+	 * @param int|null     $stale_before Also re-import sets last stored before this Unix timestamp.
 	 * @return array Manifest breakdown and pending queue.
 	 */
-	public static function build_manifest( array $category_ids = array(), bool $force = false, ?string $scope_override = null ): array {
+	public static function build_manifest( array $category_ids = array(), bool $force = false, ?string $scope_override = null, ?int $stale_before = null ): array {
 		$all_categories = self::get_available_categories();
 		$target_categories = array();
 
@@ -149,7 +174,7 @@ class Card_Vault_Catalog_Crawler {
 		$synced_map = array();
 		foreach ( $synced as $s ) {
 			$key = ((int) $s['category_id']) . '_' . ((int) $s['group_id']);
-			$synced_map[ $key ] = true;
+			$synced_map[ $key ] = (int) ( $s['last_synced'] ?? 0 );
 		}
 
 		// Check for sets disabled in settings
@@ -200,8 +225,9 @@ class Card_Vault_Catalog_Crawler {
 
 				if ( $is_already_synced ) {
 					$cat_synced++;
-					$already_synced_count++;
-					if ( ! $force ) {
+					$is_due = $force || ( null !== $stale_before && $synced_map[ $cache_key ] < $stale_before );
+					if ( ! $is_due ) {
+						$already_synced_count++;
 						continue; // Skip already synced
 					}
 				}
@@ -226,6 +252,9 @@ class Card_Vault_Catalog_Crawler {
 			);
 		}
 
+		// usort is stable, so sets keep their order within a category.
+		usort( $queue, fn( $a, $b ) => ( self::PRIORITY_CATEGORY_ID === $b['category_id'] ) <=> ( self::PRIORITY_CATEGORY_ID === $a['category_id'] ) );
+
 		return array(
 			'total_categories'     => count( $target_categories ),
 			'total_groups'         => $total_groups,
@@ -239,7 +268,7 @@ class Card_Vault_Catalog_Crawler {
 	/**
 	 * Start or restart the catalog crawler with mathematical pacing.
 	 *
-	 * @param array $config Crawler options (target_hours, delay_seconds, category_ids, force, batch_size).
+	 * @param array $config Crawler options (target_hours, delay_seconds, category_ids, force, batch_size, stale_before).
 	 * @return array Initialized crawler state.
 	 */
 	public static function start_crawler( array $config = array() ): array {
@@ -254,7 +283,8 @@ class Card_Vault_Catalog_Crawler {
 		}
 
 		// Build fresh queue manifest
-		$manifest = self::build_manifest( $category_ids, $force, $batch_size );
+		$stale_before = isset( $config['stale_before'] ) ? (int) $config['stale_before'] : null;
+		$manifest = self::build_manifest( $category_ids, $force, $batch_size, $stale_before );
 		$remaining = $manifest['remaining_groups'];
 
 		// Calculate mathematical delay interval
@@ -305,6 +335,24 @@ class Card_Vault_Catalog_Crawler {
 		}
 
 		return self::format_state_response( $state );
+	}
+
+	/**
+	 * WP-cron tick: import sets one after another until BATCH_SECONDS have passed.
+	 *
+	 * Each step schedules the next tick itself, so a tick that dies does not end the run. A failed
+	 * step ends the tick, so a source outage is not hit with one request after another.
+	 */
+	public static function run_cron_batch(): void {
+		$stop_at = microtime( true ) + self::BATCH_SECONDS;
+		do {
+			$step     = self::process_next_step();
+			$has_more = ! empty( $step['success'] ) && ( $step['remaining_groups'] ?? 0 ) > 0;
+			if ( $has_more ) {
+				usleep( self::BATCH_PAUSE_MICROSECONDS );
+			}
+			$is_running = 'running' === ( self::get_raw_state()['status'] ?? 'idle' );
+		} while ( $has_more && $is_running && microtime( true ) < $stop_at );
 	}
 
 	/**
@@ -563,18 +611,27 @@ class Card_Vault_Catalog_Crawler {
 	}
 
 	/**
-	 * Daily recurring cron handler. Checks for new sets and restarts crawler if needed.
+	 * Daily recurring cron handler. Imports new sets and refreshes the prices of every set last
+	 * stored before today's slot. A run still in progress is left alone (its next tick is scheduled
+	 * again if it was lost), and a run an admin paused stays paused.
 	 */
 	public static function handle_daily_crawler_cron(): void {
-		$state = self::get_raw_state();
-		$is_active = isset( $state['status'] ) && in_array( $state['status'], array( 'running', 'paused' ), true );
+		$status = self::get_raw_state()['status'] ?? 'idle';
 
-		if ( ! $is_active ) {
-			self::start_crawler( array(
-				'target_hours' => self::DEFAULT_TARGET_HOURS,
-				'force'        => false,
-			) );
+		if ( 'paused' === $status ) {
+			return;
 		}
+		if ( 'running' === $status ) {
+			if ( ! wp_next_scheduled( self::CRON_HOOK_STEP ) ) {
+				wp_schedule_single_event( time(), self::CRON_HOOK_STEP );
+			}
+			return;
+		}
+
+		self::start_crawler( array(
+			'delay_seconds' => self::DAILY_TICK_SECONDS,
+			'stale_before'  => self::last_daily_slot(),
+		) );
 	}
 
 	/**
