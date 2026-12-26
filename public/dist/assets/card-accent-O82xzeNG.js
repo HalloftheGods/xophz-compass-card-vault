@@ -1,0 +1,1 @@
+import{st as e}from"./index-DMs4zE1g.js";var t={Lightning:`Electric`,Darkness:`Dark`,Metal:`Steel`,Colorless:`Normal`};function n(n){return e((n.types??[]).map(e=>t[e]??e))}export{n as t};

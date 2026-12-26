@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Access Granted | Compass Card Vault</title>
+  <title>Verifying License | Compass Card Vault</title>
   <style>
     *, *::before, *::after {
       box-sizing: border-box;
@@ -75,15 +75,27 @@
       gap: 6px;
       padding: 4px 14px;
       border-radius: 9999px;
-      background: rgba(16, 185, 129, 0.15);
-      border: 1px solid rgba(16, 185, 129, 0.4);
-      color: #34d399;
+      background: rgba(98, 201, 255, 0.15);
+      border: 1px solid rgba(98, 201, 255, 0.4);
+      color: #62c9ff;
       font-size: 11px;
       font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
       font-family: monospace;
       margin-bottom: 14px;
+    }
+
+    .status-pill.is-verified {
+      background: rgba(16, 185, 129, 0.15);
+      border-color: rgba(16, 185, 129, 0.4);
+      color: #34d399;
+    }
+
+    .status-pill.is-pending {
+      background: rgba(245, 158, 11, 0.15);
+      border-color: rgba(245, 158, 11, 0.4);
+      color: #fbbf24;
     }
 
     h1 {
@@ -103,100 +115,92 @@
 
     .license-container {
       background: rgba(0, 0, 0, 0.65);
-      border: 1px solid rgba(245, 158, 11, 0.3);
-      border-radius: 18px;
-      padding: 16px 20px;
-      margin-bottom: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 22px;
       text-align: left;
-      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5);
     }
 
     .license-header {
       display: flex;
-      align-items: center;
       justify-content: space-between;
+      align-items: center;
       margin-bottom: 10px;
+      gap: 8px;
     }
 
     .license-label {
       font-size: 11px;
       text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: #fbbf24;
-      font-family: monospace;
+      letter-spacing: 0.06em;
+      color: #737373;
       font-weight: 700;
+      font-family: monospace;
     }
 
     .tier-badge {
-      font-size: 10px;
-      padding: 2px 8px;
-      border-radius: 6px;
-      background: rgba(245, 158, 11, 0.2);
-      border: 1px solid rgba(245, 158, 11, 0.4);
-      color: #fbbf24;
-      font-family: monospace;
+      font-size: 11px;
+      color: #62c9ff;
       font-weight: 700;
+      font-family: monospace;
     }
 
     .key-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      background: rgba(10, 10, 10, 0.9);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 12px;
-      padding: 10px 14px;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 10px 12px;
     }
 
     .key-text {
-      font-family: 'Courier New', Courier, monospace;
-      font-size: 14px;
+      font-family: monospace;
+      font-size: 13px;
       font-weight: 700;
-      color: #fef08a;
-      letter-spacing: 0.05em;
+      color: #f5f5f5;
+      letter-spacing: 0.04em;
       word-break: break-all;
     }
 
     .copy-btn {
-      background: rgba(245, 158, 11, 0.2);
-      border: 1px solid rgba(245, 158, 11, 0.4);
-      color: #fbbf24;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
       border-radius: 8px;
-      padding: 6px 12px;
+      border: 1px solid rgba(98, 201, 255, 0.35);
+      background: rgba(98, 201, 255, 0.12);
+      color: #62c9ff;
       font-size: 11px;
       font-weight: 700;
+      font-family: monospace;
       cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      transition: all 0.15s ease;
-      white-space: nowrap;
+      flex-shrink: 0;
     }
 
-    .copy-btn:hover {
-      background: rgba(245, 158, 11, 0.35);
-      color: #ffffff;
+    .copy-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
 
     .features-list {
-      background: rgba(255, 255, 255, 0.02);
-      border: 1px solid rgba(255, 255, 255, 0.06);
-      border-radius: 16px;
-      padding: 14px 18px;
-      margin-bottom: 24px;
-      text-align: left;
-      font-size: 12px;
-      color: #d4d4d4;
       display: flex;
       flex-direction: column;
       gap: 10px;
+      margin-bottom: 24px;
+      text-align: left;
     }
 
     .feature-item {
       display: flex;
       align-items: center;
       gap: 10px;
+      font-size: 13px;
+      color: #d4d4d4;
     }
 
     .feature-icon {
@@ -212,31 +216,23 @@
 
     .primary-btn {
       width: 100%;
-      padding: 12px;
+      padding: 13px 18px;
       border-radius: 12px;
-      background: linear-gradient(135deg, #10b981, #059669);
       border: none;
-      color: #ffffff;
+      background: linear-gradient(135deg, #34d399, #10b981);
+      color: #052e16;
       font-size: 13px;
-      font-weight: 700;
-      font-family: monospace;
-      cursor: pointer;
-      display: flex;
+      font-weight: 800;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 8px;
-      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
-      transition: all 0.15s ease;
-    }
-
-    .primary-btn:hover {
-      background: linear-gradient(135deg, #34d399, #10b981);
-      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
+      cursor: pointer;
     }
 
     .secondary-btn {
       width: 100%;
-      padding: 10px;
+      padding: 11px 16px;
       border-radius: 12px;
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid rgba(255, 255, 255, 0.12);
@@ -271,22 +267,22 @@
       </div>
     </div>
 
-    <div class="status-pill">Payment Confirmed & Verified</div>
-    <h1>Checkout & Access Complete</h1>
-    <p class="subtitle">
-      Your back-office license is active. Unlimited inventory catalog, POS register, and consignment accounting are unlocked.
+    <div class="status-pill" id="status-pill">Verifying Server Entitlement</div>
+    <h1 id="status-heading">Confirming Your License</h1>
+    <p class="subtitle" id="status-subtitle">
+      Checking your server-side Card Vault entitlement with Gatekeeper. Access unlocks automatically once verified.
     </p>
 
     <!-- License Display Container -->
     <div class="license-container">
       <div class="license-header">
-        <span class="license-label">Your Client License Key</span>
-        <span class="tier-badge" id="tier-badge">Single Dealer License</span>
+        <span class="license-label">Server-Verified License Key</span>
+        <span class="tier-badge" id="tier-badge">Checking entitlement...</span>
       </div>
 
       <div class="key-row">
-        <span class="key-text" id="license-key-text">GENERATING-KEY...</span>
-        <button type="button" class="copy-btn" id="copy-key-btn">
+        <span class="key-text" id="license-key-text">VERIFYING...</span>
+        <button type="button" class="copy-btn" id="copy-key-btn" disabled>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
             <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
@@ -314,7 +310,7 @@
         <svg class="feature-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
           <polyline points="20 6 9 17 4 12"></polyline>
         </svg>
-        <span>Recorded as line item in Sales & Payouts Ledger</span>
+        <span>Server-Verified Entitlement with Automatic Expiry Sync</span>
       </div>
     </div>
 
@@ -327,6 +323,10 @@
         </svg>
       </button>
 
+      <button type="button" class="secondary-btn" id="recheck-status-btn">
+        Re-check License Status
+      </button>
+
       <button type="button" class="secondary-btn" id="open-app-btn">
         Open Card Vault in New Tab
       </button>
@@ -335,19 +335,8 @@
 
   <script>
     (function () {
-      const urlParams = new URLSearchParams(window.location.search);
-      const sessionId = urlParams.get('session_id') || `sess_${Date.now()}`;
-      const tier = urlParams.get('tier') || 'single';
-      const billing = urlParams.get('billing') || 'annual';
-      const purchased = urlParams.get('purchased') || tier;
-
-      const tierBadge = document.getElementById('tier-badge');
-      const keyElem = document.getElementById('license-key-text');
-      const copyBtn = document.getElementById('copy-key-btn');
-      const copyBtnLabel = document.getElementById('copy-btn-label');
-      const returnBtn = document.getElementById('return-vault-btn');
-      const openAppBtn = document.getElementById('open-app-btn');
-
+      const LICENSE_STATUS_ENDPOINT = '/wp-json/xophz-card-vault/v1/license/status';
+      const PAID_TIERS = ['single', 'team', 'node', 'turnkey'];
       const tierLabels = {
         'single': 'Single Dealer License',
         'team': 'Team & Card Shop License',
@@ -355,91 +344,190 @@
         'turnkey': 'Turnkey Sovereign Shop Node'
       };
 
-      if (tierBadge) {
-        const isNode = tier === 'node' || tier === 'turnkey';
-        tierBadge.textContent = (tierLabels[tier] || 'Card Vault License') + (isNode ? ' (Annual Managed Hosting)' : (billing === 'lifetime' ? ' (Lifetime)' : ' (Annual)'));
+      // Only read session_id as a server lookup hint; URL params never grant a tier or billing cycle.
+      const urlParams = new URLSearchParams(window.location.search);
+      const sessionId = (urlParams.get('session_id') || '').trim();
+
+      const statusPill = document.getElementById('status-pill');
+      const statusHeading = document.getElementById('status-heading');
+      const statusSubtitle = document.getElementById('status-subtitle');
+      const tierBadge = document.getElementById('tier-badge');
+      const keyElem = document.getElementById('license-key-text');
+      const copyBtn = document.getElementById('copy-key-btn');
+      const copyBtnLabel = document.getElementById('copy-btn-label');
+      const returnBtn = document.getElementById('return-vault-btn');
+      const recheckBtn = document.getElementById('recheck-status-btn');
+      const openAppBtn = document.getElementById('open-app-btn');
+
+      let verifiedKey = '';
+      let isVerified = false;
+
+      function hasLapsed(expiresAt) {
+        if (expiresAt === null || expiresAt === undefined) return false;
+        const parsed = typeof expiresAt === 'string' ? Date.parse(expiresAt) : NaN;
+        return !(parsed > Date.now());
       }
 
-      // Default deterministic license key based on session
-      const cleanSessionPart = sessionId.replace(/[^a-zA-Z0-9]/g, '').slice(-8).toUpperCase();
-      let generatedKey = `COMPASS-CARDVAULT-${tier.toUpperCase()}-${cleanSessionPart || 'ACTIVE'}`;
-
-      // Set fallback key immediately for instant rendering
-      if (keyElem) {
-        keyElem.textContent = generatedKey;
+      function clearLocalCache() {
+        try {
+          localStorage.removeItem('card_vault_active_license');
+          localStorage.setItem('card_vault_license_updated_at', String(Date.now()));
+        } catch (e) {}
       }
 
-      // Asynchronously verify with backend if available
-      if (sessionId && sessionId.startsWith('cs_')) {
-        fetch('/wp-json/xophz/v1/license/verify?session_id=' + encodeURIComponent(sessionId))
-          .then(function (res) { return res.json(); })
-          .then(function (data) {
-            if (data && data.license_key) {
-              generatedKey = data.license_key;
-              if (keyElem) keyElem.textContent = generatedKey;
-              persistAndNotify();
-            }
-          })
-          .catch(function () {
-            // Suppress error and use deterministic key
-          });
+      function renderPendingState(message) {
+        isVerified = false;
+        verifiedKey = '';
+        if (statusPill) {
+          statusPill.textContent = 'Verification Pending';
+          statusPill.classList.remove('is-verified');
+          statusPill.classList.add('is-pending');
+        }
+        if (statusHeading) statusHeading.textContent = 'License Not Yet Confirmed';
+        if (statusSubtitle) statusSubtitle.textContent = message;
+        if (tierBadge) tierBadge.textContent = 'Unverified';
+        if (keyElem) keyElem.textContent = 'AWAITING SERVER CONFIRMATION';
+        if (copyBtn) copyBtn.disabled = true;
       }
 
-      function persistAndNotify() {
+      function persistAndNotify(serverStatus) {
+        const verifiedTier = serverStatus.tier;
+        const verifiedBilling = serverStatus.billing === 'lifetime' || serverStatus.expiresAt === null
+          ? 'lifetime'
+          : 'annual';
+        verifiedKey = typeof serverStatus.licenseKey === 'string' && serverStatus.licenseKey.trim() !== ''
+          ? serverStatus.licenseKey.trim()
+          : 'VERIFIED-' + verifiedTier.toUpperCase();
+        const validatedAt = typeof serverStatus.validatedAt === 'string'
+          ? serverStatus.validatedAt
+          : new Date().toISOString();
+
         const payload = {
-          licenseKey: generatedKey,
-          tier: tier,
-          billing: billing,
-          sessionId: sessionId,
-          activatedAt: new Date().toISOString(),
+          licenseKey: verifiedKey,
+          tier: verifiedTier,
+          billing: verifiedBilling,
+          sessionId: sessionId || undefined,
+          activatedAt: validatedAt,
+          expiresAt: serverStatus.expiresAt !== undefined ? serverStatus.expiresAt : null,
+          validatedAt: validatedAt,
+          capabilities: Array.isArray(serverStatus.capabilities) ? serverStatus.capabilities : [],
+          quotas: serverStatus.quotas || undefined,
+          source: serverStatus.source || 'gatekeeper',
           status: 'active'
         };
 
-        // 1. Save license in localStorage
         try {
           localStorage.setItem('card_vault_active_license', JSON.stringify(payload));
           localStorage.setItem('card_vault_license_updated_at', String(Date.now()));
         } catch (e) {}
 
-        // 2. The sale is booked once by the app itself when it receives the signals below.
-        // This page does not write to the sales ledger.
-
-        // 3. BroadcastChannel across all tabs/windows/iframes
         try {
           if (typeof BroadcastChannel !== 'undefined') {
             const channel = new BroadcastChannel('card_vault_license_channel');
             channel.postMessage({
               type: 'CARD_VAULT_LICENSE_SUCCESS',
-              sessionId: sessionId,
-              licenseKey: generatedKey,
-              tier: tier,
-              billing: billing
+              sessionId: sessionId || undefined,
+              licenseKey: verifiedKey,
+              tier: verifiedTier,
+              billing: verifiedBilling,
+              expiresAt: payload.expiresAt
             });
             setTimeout(function () { channel.close(); }, 1500);
           }
         } catch (e) {}
 
-        // 4. PostMessage to opener
         if (window.opener && !window.opener.closed) {
           try {
             window.opener.postMessage({
               type: 'CARD_VAULT_LICENSE_SUCCESS',
-              sessionId: sessionId,
-              licenseKey: generatedKey,
-              tier: tier,
-              billing: billing
+              sessionId: sessionId || undefined,
+              licenseKey: verifiedKey,
+              tier: verifiedTier,
+              billing: verifiedBilling,
+              expiresAt: payload.expiresAt
             }, window.location.origin);
           } catch (e) {}
         }
+
+        isVerified = true;
+        document.title = 'Access Granted | Compass Card Vault';
+        if (statusPill) {
+          statusPill.textContent = 'Payment Confirmed & Verified';
+          statusPill.classList.remove('is-pending');
+          statusPill.classList.add('is-verified');
+        }
+        if (statusHeading) statusHeading.textContent = 'Checkout & Access Complete';
+        if (statusSubtitle) {
+          statusSubtitle.textContent = 'Your server-verified back-office license is active. Unlimited catalog, POS register, and consignment accounting are unlocked.';
+        }
+        if (tierBadge) {
+          const isNode = verifiedTier === 'node' || verifiedTier === 'turnkey';
+          const cycleSuffix = isNode
+            ? ' (Annual Managed Hosting)'
+            : (verifiedBilling === 'lifetime' ? ' (Lifetime)' : ' (Annual)');
+          tierBadge.textContent = (tierLabels[verifiedTier] || 'Card Vault License') + cycleSuffix;
+        }
+        if (keyElem) keyElem.textContent = verifiedKey;
+        if (copyBtn) copyBtn.disabled = false;
       }
 
-      // Initial execution
-      persistAndNotify();
+      function verifyServerLicense() {
+        const endpoint = sessionId
+          ? LICENSE_STATUS_ENDPOINT + '?session_id=' + encodeURIComponent(sessionId)
+          : LICENSE_STATUS_ENDPOINT;
 
-      // Copy Button
+        fetch(endpoint, {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store',
+          headers: { Accept: 'application/json' }
+        })
+          .then(function (res) {
+            if (res.status === 401 || res.status === 403) {
+              clearLocalCache();
+              renderPendingState('Please sign in to your Card Vault account, then click Re-check License Status to sync your server entitlement.');
+              return null;
+            }
+            if (!res.ok) {
+              renderPendingState('Unable to reach the license server right now. Click Re-check License Status in a moment.');
+              return null;
+            }
+            return res.json();
+          })
+          .then(function (data) {
+            if (!data) return;
+            const isPaidTier = typeof data.tier === 'string' && PAID_TIERS.indexOf(data.tier) !== -1;
+            const isActiveEntitlement = data.status === 'active' && isPaidTier && !hasLapsed(data.expiresAt);
+            if (!isActiveEntitlement) {
+              clearLocalCache();
+              renderPendingState('Payment webhook confirmation is still pending or no active paid entitlement was found for this account.');
+              return;
+            }
+            persistAndNotify(data);
+          })
+          .catch(function () {
+            renderPendingState('Network error while confirming your entitlement. Click Re-check License Status once connected.');
+          });
+      }
+
+      // Initial server verification
+      verifyServerLicense();
+
+      // Re-validate when returning focus to this tab if still pending
+      window.addEventListener('focus', function () {
+        if (!isVerified) verifyServerLicense();
+      });
+
+      if (recheckBtn) {
+        recheckBtn.addEventListener('click', function () {
+          verifyServerLicense();
+        });
+      }
+
       if (copyBtn) {
         copyBtn.addEventListener('click', function () {
-          navigator.clipboard.writeText(generatedKey).then(function () {
+          if (!verifiedKey) return;
+          navigator.clipboard.writeText(verifiedKey).then(function () {
             copyBtnLabel.textContent = 'Copied!';
             setTimeout(function () { copyBtnLabel.textContent = 'Copy'; }, 2000);
           }).catch(function () {
@@ -449,7 +537,6 @@
         });
       }
 
-      // Return button closes popup and focuses opener
       if (returnBtn) {
         returnBtn.addEventListener('click', function () {
           if (window.opener && !window.opener.closed) {
@@ -464,7 +551,6 @@
         });
       }
 
-      // Open in app
       if (openAppBtn) {
         openAppBtn.addEventListener('click', function () {
           window.location.href = '/os/u?sparks=[["app-launcher"],["card-vault"]]';

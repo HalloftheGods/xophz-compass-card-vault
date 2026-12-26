@@ -1,301 +1,215 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <!-- Background Circle Radial Gradient -->
-    <radialGradient id="bgGrad" cx="30%" cy="25%" r="75%">
-      <stop offset="0%" stop-color="#1a2744"/>
-      <stop offset="60%" stop-color="#0a1020"/>
+    <radialGradient id="cvDialBg" cx="32%" cy="22%" r="78%">
+      <stop offset="0%" stop-color="#1b2c52"/>
+      <stop offset="58%" stop-color="#0b1326"/>
       <stop offset="100%" stop-color="#04070e"/>
     </radialGradient>
 
-    <!-- Neon Cyan Glow -->
-    <linearGradient id="cyanGlow" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#80d8ff"/>
-      <stop offset="50%" stop-color="#62c9ff"/>
-      <stop offset="100%" stop-color="#0091ea"/>
+    <linearGradient id="cvBezel" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#62c9ff"/>
+      <stop offset="26%" stop-color="#e0f2fe"/>
+      <stop offset="54%" stop-color="#fbbf24"/>
+      <stop offset="78%" stop-color="#a855f7"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
     </linearGradient>
 
-    <!-- Gold Gem-Mint Label Gradient -->
-    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#fff176"/>
-      <stop offset="50%" stop-color="#ffd54f"/>
-      <stop offset="100%" stop-color="#ffb300"/>
+    <linearGradient id="cvOrbitCyan" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#62c9ff"/>
+      <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#fbbf24"/>
     </linearGradient>
 
-    <!-- Slab Acrylic Border Gradient -->
-    <linearGradient id="slabBorder" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="rgba(255, 255, 255, 0.55)"/>
-      <stop offset="50%" stop-color="rgba(98, 201, 255, 0.4)"/>
-      <stop offset="100%" stop-color="rgba(255, 255, 255, 0.15)"/>
+    <linearGradient id="cvOrbitPrismatic" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#a855f7"/>
+      <stop offset="50%" stop-color="#62c9ff" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#fbbf24"/>
     </linearGradient>
 
-    <!-- Acrylic Glass Fill -->
-    <linearGradient id="slabGlass" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="rgba(30, 41, 59, 0.9)"/>
-      <stop offset="100%" stop-color="rgba(15, 23, 42, 0.98)"/>
+    <linearGradient id="cvBackCyanFill" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#13315c" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#071326" stop-opacity="0.9"/>
     </linearGradient>
 
-    <!-- Holographic Card Art Gradient -->
-    <linearGradient id="holoArt" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#091428"/>
-      <stop offset="45%" stop-color="#112240"/>
-      <stop offset="100%" stop-color="#0a192f"/>
+    <linearGradient id="cvBackCyanStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#62c9ff" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#0284c7" stop-opacity="0.35"/>
     </linearGradient>
 
-    <!-- Holo Sheen Sweeper Gradient -->
-    <linearGradient id="holoSheenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="rgba(255, 255, 255, 0)"/>
-      <stop offset="35%" stop-color="rgba(98, 201, 255, 0.15)"/>
-      <stop offset="50%" stop-color="rgba(255, 255, 255, 0.45)"/>
-      <stop offset="65%" stop-color="rgba(255, 213, 79, 0.25)"/>
-      <stop offset="100%" stop-color="rgba(255, 255, 255, 0)"/>
+    <linearGradient id="cvBackGoldFill" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b2912" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#0d1120" stop-opacity="0.92"/>
     </linearGradient>
 
-    <!-- Filter for Core Glow -->
-    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="8" result="blur" />
-      <feComposite in="SourceGraphic" in2="blur" operator="over" />
-    </filter>
+    <linearGradient id="cvBackGoldStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.35"/>
+    </linearGradient>
 
-    <filter id="subtleGlow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="4" result="blur" />
-      <feComposite in="SourceGraphic" in2="blur" operator="over" />
-    </filter>
+    <linearGradient id="cvSlabGlass" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1b2944" stop-opacity="0.96"/>
+      <stop offset="50%" stop-color="#0d1629" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#070d1b"/>
+    </linearGradient>
 
-    <!-- Card Clip Path for Sheen -->
-    <clipPath id="cardClip">
-      <rect x="18" y="94" width="204" height="248" rx="10"/>
+    <linearGradient id="cvSlabBezel" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.92"/>
+      <stop offset="32%" stop-color="#62c9ff" stop-opacity="0.75"/>
+      <stop offset="68%" stop-color="#fbbf24" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#a855f7" stop-opacity="0.55"/>
+    </linearGradient>
+
+    <linearGradient id="cvGoldCrown" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="48%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+
+    <linearGradient id="cvCyanAccent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+
+    <linearGradient id="cvHoloChamber" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#071126"/>
+      <stop offset="48%" stop-color="#112247"/>
+      <stop offset="78%" stop-color="#1a143d"/>
+      <stop offset="100%" stop-color="#081329"/>
+    </linearGradient>
+
+    <linearGradient id="cvHoloSheen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#62c9ff" stop-opacity="0"/>
+      <stop offset="28%" stop-color="#62c9ff" stop-opacity="0.22"/>
+      <stop offset="48%" stop-color="#ffffff" stop-opacity="0.34"/>
+      <stop offset="66%" stop-color="#fbbf24" stop-opacity="0.24"/>
+      <stop offset="84%" stop-color="#a855f7" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="cvChamberStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#62c9ff" stop-opacity="0.82"/>
+      <stop offset="50%" stop-color="#fbbf24" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#a855f7" stop-opacity="0.72"/>
+    </linearGradient>
+
+    <radialGradient id="cvCoreAura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#62c9ff" stop-opacity="0.45"/>
+      <stop offset="55%" stop-color="#a855f7" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#04070e" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="cvShieldLeft" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#143764"/>
+      <stop offset="100%" stop-color="#081328"/>
+    </linearGradient>
+
+    <linearGradient id="cvShieldRight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1c1f4a"/>
+      <stop offset="100%" stop-color="#060c1d"/>
+    </linearGradient>
+
+    <linearGradient id="cvShieldRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="45%" stop-color="#ffffff"/>
+      <stop offset="75%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#62c9ff"/>
+    </linearGradient>
+
+    <linearGradient id="cvKeyholeGold" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fef9c3"/>
+      <stop offset="45%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+
+    <clipPath id="cvChamberClip">
+      <rect x="22" y="84" width="196" height="262" rx="14"/>
     </clipPath>
-
-    <!-- Slab Outer Clip for Specular Sweep -->
-    <clipPath id="slabClip">
-      <rect x="0" y="0" width="240" height="360" rx="20"/>
-    </clipPath>
-
-    <style>
-      /* Rotating Ambient Orbit Ring */
-      .cv-orbit-ring {
-        transform-origin: 256px 256px;
-        animation: cv-spin 32s linear infinite;
-      }
-      .cv-orbit-ring-reverse {
-        transform-origin: 256px 256px;
-        animation: cv-spin-rev 48s linear infinite;
-      }
-
-      /* Holographic Glint Across Trading Card */
-      .cv-holo-glint {
-        animation: cv-sweep 4.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-      }
-
-      /* Specular Sheen Across Whole Slab */
-      .cv-slab-specular {
-        animation: cv-sweep 4.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-        animation-delay: 0.15s;
-      }
-
-      /* Core Vault Crest Luminescent Breathing */
-      .cv-vault-crest {
-        animation: cv-pulse 3s ease-in-out infinite;
-      }
-
-      /* Sparkles Staggered Glimmer */
-      .cv-sparkle-1 {
-        transform-origin: 120px 147px;
-        animation: cv-twinkle 2.8s ease-in-out infinite;
-      }
-      .cv-sparkle-2 {
-        transform-origin: 158px 245px;
-        animation: cv-twinkle 2.8s ease-in-out infinite;
-        animation-delay: 0.9s;
-      }
-      .cv-sparkle-3 {
-        transform-origin: 82px 245px;
-        animation: cv-twinkle 2.8s ease-in-out infinite;
-        animation-delay: 1.8s;
-      }
-
-      /* Gold Grade Badge Shimmer */
-      .cv-grade-badge {
-        animation: cv-badge-glint 4.5s ease-in-out infinite;
-      }
-
-      @keyframes cv-spin {
-        from { transform: rotate(0deg); }
-        to { transform: rotate(360deg); }
-      }
-
-      @keyframes cv-spin-rev {
-        from { transform: rotate(360deg); }
-        to { transform: rotate(0deg); }
-      }
-
-      @keyframes cv-sweep {
-        0% {
-          transform: translate(-220px, -220px) rotate(-15deg);
-          opacity: 0;
-        }
-        15% {
-          opacity: 1;
-        }
-        55% {
-          transform: translate(320px, 320px) rotate(-15deg);
-          opacity: 1;
-        }
-        70%, 100% {
-          transform: translate(320px, 320px) rotate(-15deg);
-          opacity: 0;
-        }
-      }
-
-      @keyframes cv-pulse {
-        0%, 100% {
-          filter: drop-shadow(0 0 4px rgba(98, 201, 255, 0.5));
-          opacity: 0.92;
-        }
-        50% {
-          filter: drop-shadow(0 0 12px rgba(98, 201, 255, 0.95)) drop-shadow(0 0 20px rgba(255, 213, 79, 0.6));
-          opacity: 1;
-        }
-      }
-
-      @keyframes cv-twinkle {
-        0%, 100% {
-          transform: scale(0.65) rotate(0deg);
-          opacity: 0.35;
-        }
-        50% {
-          transform: scale(1.35) rotate(45deg);
-          opacity: 1;
-          filter: drop-shadow(0 0 6px #ffd54f);
-        }
-      }
-
-      @keyframes cv-badge-glint {
-        0%, 100% {
-          stroke: #ffd54f;
-          stroke-width: 1.5;
-        }
-        40%, 60% {
-          stroke: #ffffff;
-          stroke-width: 2.2;
-          filter: drop-shadow(0 0 8px rgba(255, 241, 118, 0.8));
-        }
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .cv-orbit-ring,
-        .cv-orbit-ring-reverse,
-        .cv-holo-glint,
-        .cv-slab-specular,
-        .cv-vault-crest,
-        .cv-sparkle-1,
-        .cv-sparkle-2,
-        .cv-sparkle-3,
-        .cv-grade-badge {
-          animation: none !important;
-        }
-      }
-    </style>
   </defs>
 
-  <!-- Outer Starship Base Circle -->
-  <circle cx="256" cy="256" r="240" fill="url(#bgGrad)" stroke="url(#cyanGlow)" stroke-width="6" stroke-opacity="0.8" filter="url(#subtleGlow)"/>
+  <!-- Chamfered Obsidian-Navy Vault Dial -->
+  <circle cx="256" cy="256" r="242" fill="url(#cvDialBg)" stroke="url(#cvBezel)" stroke-width="8"/>
+  <circle cx="256" cy="256" r="231" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1.5"/>
+  <circle cx="256" cy="256" r="222" fill="none" stroke="rgba(98,201,255,0.22)" stroke-width="2" stroke-dasharray="2 12"/>
 
-  <!-- Outer Ambient Counter-Orbit Ring -->
-  <circle class="cv-orbit-ring-reverse" cx="256" cy="256" r="232" fill="none" stroke="#0091ea" stroke-width="1" stroke-dasharray="4 12" stroke-opacity="0.4"/>
-
-  <!-- Ambient Inner Orbit Ring -->
-  <circle class="cv-orbit-ring" cx="256" cy="256" r="222" fill="none" stroke="#62c9ff" stroke-width="2" stroke-dasharray="10 8" stroke-opacity="0.45"/>
-
-  <!-- Orbit Cardinal Nodes -->
-  <g class="cv-orbit-ring">
-    <circle cx="256" cy="34" r="3" fill="#62c9ff" opacity="0.8"/>
-    <circle cx="256" cy="478" r="3" fill="#62c9ff" opacity="0.8"/>
-    <circle cx="34" cy="256" r="3" fill="#62c9ff" opacity="0.8"/>
-    <circle cx="478" cy="256" r="3" fill="#62c9ff" opacity="0.8"/>
+  <!-- Calibrated Compass Ticks -->
+  <g stroke-linecap="round">
+    <line x1="256" y1="26" x2="256" y2="44" stroke="#fbbf24" stroke-width="4"/>
+    <line x1="256" y1="468" x2="256" y2="486" stroke="#fbbf24" stroke-width="4"/>
+    <line x1="26" y1="256" x2="44" y2="256" stroke="#62c9ff" stroke-width="4"/>
+    <line x1="468" y1="256" x2="486" y2="256" stroke="#62c9ff" stroke-width="4"/>
+    <line x1="96" y1="96" x2="106" y2="106" stroke="rgba(98,201,255,0.6)" stroke-width="2.5"/>
+    <line x1="416" y1="96" x2="406" y2="106" stroke="rgba(98,201,255,0.6)" stroke-width="2.5"/>
+    <line x1="416" y1="416" x2="406" y2="406" stroke="rgba(251,191,36,0.6)" stroke-width="2.5"/>
+    <line x1="96" y1="416" x2="106" y2="406" stroke="rgba(251,191,36,0.6)" stroke-width="2.5"/>
   </g>
 
-  <!-- Back Card Shadow / Offset Stack (Layered holographic depth) -->
-  <rect x="180" y="80" width="200" height="310" rx="18" transform="rotate(12 280 235)" fill="#0d1b2a" stroke="url(#cyanGlow)" stroke-width="2" stroke-opacity="0.4" opacity="0.7"/>
+  <!-- Twin Orbital Rings -->
+  <circle cx="256" cy="256" r="212" fill="none" stroke="url(#cvOrbitCyan)" stroke-width="2.2" stroke-dasharray="58 24 14 24" stroke-linecap="round"/>
+  <circle cx="256" cy="44" r="4.5" fill="#62c9ff"/>
+  <circle cx="256" cy="468" r="4.5" fill="#fbbf24"/>
+  <circle cx="256" cy="256" r="196" fill="none" stroke="url(#cvOrbitPrismatic)" stroke-width="1.6" stroke-dasharray="30 28 8 28" stroke-linecap="round" opacity="0.72"/>
 
-  <!-- Main Foreground Graded Slab -->
-  <g id="mainSlab" transform="translate(136, 76)">
-    <!-- Slab Outer Shell (Thick Acrylic Capsule) -->
-    <rect x="0" y="0" width="240" height="360" rx="20" fill="url(#slabGlass)" stroke="url(#slabBorder)" stroke-width="4" filter="url(#glow)"/>
-    
-    <!-- Inner Bevel -->
-    <rect x="8" y="8" width="224" height="344" rx="14" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="1.5"/>
+  <!-- Fanned Back Acrylic Cards -->
+  <g transform="rotate(-10 256 272)">
+    <rect x="132" y="96" width="204" height="316" rx="22" fill="url(#cvBackCyanFill)" stroke="url(#cvBackCyanStroke)" stroke-width="3"/>
+    <rect x="142" y="106" width="184" height="296" rx="15" fill="none" stroke="rgba(98,201,255,0.18)" stroke-width="1.5"/>
+  </g>
+  <g transform="rotate(10 256 272)">
+    <rect x="176" y="96" width="204" height="316" rx="22" fill="url(#cvBackGoldFill)" stroke="url(#cvBackGoldStroke)" stroke-width="3"/>
+    <rect x="186" y="106" width="184" height="296" rx="15" fill="none" stroke="rgba(251,191,36,0.22)" stroke-width="1.5"/>
+  </g>
 
-    <!-- Slab Header: Grading Label (PSA / BGS Style) -->
-    <rect x="18" y="18" width="204" height="64" rx="8" fill="#0b0f19" stroke="url(#goldGrad)" stroke-width="2"/>
-    <!-- Grade Header Bar -->
-    <rect x="18" y="18" width="204" height="15" rx="6" fill="url(#goldGrad)"/>
-    <text x="120" y="29" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'JetBrains Mono', sans-serif" font-size="8.5" font-weight="900" fill="#04070e" text-anchor="middle" letter-spacing="2">CARD VAULT ARCHIVE</text>
+  <!-- Centered Hero Prismatic Vault Slab -->
+  <g transform="translate(136, 72)">
+    <rect x="-4" y="6" width="248" height="372" rx="30" fill="rgba(2,5,12,0.72)"/>
+    <rect x="0" y="0" width="240" height="368" rx="26" fill="url(#cvSlabGlass)" stroke="url(#cvSlabBezel)" stroke-width="4.5"/>
+    <rect x="10" y="10" width="220" height="348" rx="18" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
 
-    <!-- Grade Label Details -->
-    <text x="26" y="50" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'JetBrains Mono', sans-serif" font-size="9" font-weight="700" fill="#ffffff" opacity="0.95">DEALER TRADE DESK</text>
-    <text x="26" y="62" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'JetBrains Mono', sans-serif" font-size="8" font-weight="500" fill="#62c9ff" opacity="0.9">OPTICAL GRADE GEM</text>
-    <text x="26" y="74" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'JetBrains Mono', sans-serif" font-size="7" font-weight="500" fill="#94a3b8">#CV-2026-XOP</text>
+    <!-- Metallic Gold Grade Crown Bar -->
+    <rect x="22" y="22" width="196" height="48" rx="12" fill="#070c18" stroke="url(#cvGoldCrown)" stroke-width="2.5"/>
+    <rect x="23" y="23" width="194" height="9" rx="4.5" fill="url(#cvGoldCrown)"/>
+    <rect x="36" y="40" width="68" height="6" rx="3" fill="url(#cvCyanAccent)" opacity="0.92"/>
+    <rect x="36" y="52" width="42" height="4.5" rx="2.25" fill="url(#cvGoldCrown)" opacity="0.72"/>
+    <rect x="156" y="34" width="52" height="30" rx="7" fill="#0f182e" stroke="url(#cvGoldCrown)" stroke-width="1.8"/>
+    <path d="M 182 39 L 191 49 L 182 59 L 173 49 Z" fill="url(#cvGoldCrown)"/>
+    <path d="M 182 39 L 191 49 L 182 49 Z" fill="#ffffff" opacity="0.48"/>
 
-    <!-- Big Grade Badge: 10 -->
-    <rect class="cv-grade-badge" x="174" y="36" width="40" height="38" rx="6" fill="#141e33" stroke="url(#goldGrad)" stroke-width="1.5"/>
-    <text x="194" y="56" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'JetBrains Mono', sans-serif" font-size="16" font-weight="900" fill="#ffd54f" text-anchor="middle">10</text>
-    <text x="194" y="68" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'JetBrains Mono', sans-serif" font-size="7" font-weight="800" fill="#62c9ff" text-anchor="middle">PRISTINE</text>
+    <!-- Deep Holo Foil Chamber -->
+    <rect x="22" y="84" width="196" height="262" rx="14" fill="url(#cvHoloChamber)"/>
+    <g clip-path="url(#cvChamberClip)">
+      <polygon points="22,84 148,84 22,226" fill="#62c9ff" opacity="0.09"/>
+      <polygon points="218,84 218,244 102,84" fill="#a855f7" opacity="0.11"/>
+      <polygon points="22,346 218,346 132,220" fill="#fbbf24" opacity="0.08"/>
+      <polygon points="22,240 120,346 22,346" fill="#38bdf8" opacity="0.07"/>
+      <rect x="-30" y="64" width="300" height="300" fill="url(#cvHoloSheen)" opacity="0.56"/>
+    </g>
+    <rect x="22" y="84" width="196" height="262" rx="14" fill="none" stroke="url(#cvChamberStroke)" stroke-width="2.2"/>
+    <rect x="30" y="92" width="180" height="246" rx="9" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
 
-    <!-- Card Inset Window (Recessed Trading Card Bed) -->
-    <rect x="18" y="94" width="204" height="248" rx="10" fill="url(#holoArt)" stroke="rgba(98, 201, 255, 0.5)" stroke-width="2"/>
+    <!-- Faceted Vault Shield and Keyhole Core -->
+    <g transform="translate(120, 215)">
+      <circle cx="0" cy="-2" r="72" fill="url(#cvCoreAura)"/>
+      <path d="M 0 -76 L -60 -48 L -54 12 C -50 44 -28 66 0 80 Z" fill="url(#cvShieldLeft)"/>
+      <path d="M 0 -76 L 60 -48 L 54 12 C 50 44 28 66 0 80 Z" fill="url(#cvShieldRight)"/>
+      <path d="M 0 -76 L 60 -48 L 0 -30 L -60 -48 Z" fill="rgba(255,255,255,0.12)"/>
+      <path d="M 0 -76 L 60 -48 L 54 12 C 50 44 28 66 0 80 C -28 66 -50 44 -54 12 L -60 -48 Z" fill="none" stroke="url(#cvShieldRim)" stroke-width="4.5" stroke-linejoin="round"/>
+      <path d="M 0 -63 L 48 -40 L 43 10 C 40 36 22 54 0 66 C -22 54 -40 36 -43 10 L -48 -40 Z" fill="none" stroke="url(#cvGoldCrown)" stroke-width="1.8" stroke-linejoin="round" opacity="0.82"/>
 
-    <!-- Inner Card Holo Frame -->
-    <rect x="26" y="102" width="188" height="232" rx="8" fill="none" stroke="rgba(255, 255, 255, 0.2)" stroke-width="1"/>
+      <circle cx="0" cy="-2" r="32" fill="rgba(4,9,20,0.84)" stroke="url(#cvGoldCrown)" stroke-width="2.5"/>
+      <circle cx="0" cy="-2" r="24" fill="none" stroke="#62c9ff" stroke-width="1.2" stroke-dasharray="6 6" opacity="0.7"/>
+      <line x1="0" y1="-32" x2="0" y2="-26" stroke="#fbbf24" stroke-width="2"/>
+      <line x1="32" y1="-2" x2="26" y2="-2" stroke="#fbbf24" stroke-width="2"/>
+      <line x1="0" y1="28" x2="0" y2="22" stroke="#fbbf24" stroke-width="2"/>
+      <line x1="-32" y1="-2" x2="-26" y2="-2" stroke="#fbbf24" stroke-width="2"/>
 
-    <!-- Card Art: Holographic Texture Lines -->
-    <path d="M 30 110 L 190 270" stroke="rgba(255,255,255,0.08)" stroke-width="18" stroke-linecap="round"/>
-    <path d="M 60 110 L 200 250" stroke="rgba(98,201,255,0.14)" stroke-width="10" stroke-linecap="round"/>
-    <path d="M 20 180 L 160 320" stroke="rgba(255,213,79,0.09)" stroke-width="12" stroke-linecap="round"/>
-
-    <!-- Dynamic Holographic Sheen Sweep across Card -->
-    <g clip-path="url(#cardClip)">
-      <rect class="cv-holo-glint" x="-50" y="50" width="160" height="360" fill="url(#holoSheenGrad)"/>
+      <circle cx="0" cy="-8" r="11" fill="url(#cvKeyholeGold)"/>
+      <path d="M -5.5 -2 L 5.5 -2 L 9.5 22 L -9.5 22 Z" fill="url(#cvKeyholeGold)"/>
+      <circle cx="0" cy="-8" r="4.2" fill="#071022" opacity="0.55"/>
     </g>
 
-    <!-- Vault Crest: Shield & Dial Motif in Card Center -->
-    <g class="cv-vault-crest" transform="translate(120, 205)">
-      <!-- Shield Outer -->
-      <path d="M 0 -44 L 38 -24 C 38 18 20 46 0 58 C -20 46 -38 18 -38 -24 Z" fill="#080e1a" stroke="url(#cyanGlow)" stroke-width="3"/>
-      <!-- Inner Shield Ring -->
-      <path d="M 0 -36 L 30 -20 C 30 14 16 36 0 46 C -16 36 -30 14 -30 -20 Z" fill="rgba(98, 201, 255, 0.18)" stroke="url(#goldGrad)" stroke-width="1.5"/>
-
-      <!-- Vault Dial / Keyhole Tumbler -->
-      <circle cx="0" cy="-2" r="14" fill="#141f36" stroke="url(#goldGrad)" stroke-width="2"/>
-      <!-- Dial Radial Ticks -->
-      <line x1="0" y1="-14" x2="0" y2="-10" stroke="#ffd54f" stroke-width="1.5"/>
-      <line x1="14" y1="-2" x2="10" y2="-2" stroke="#ffd54f" stroke-width="1.5"/>
-      <line x1="0" y1="10" x2="0" y2="6" stroke="#ffd54f" stroke-width="1.5"/>
-      <line x1="-14" y1="-2" x2="-10" y2="-2" stroke="#ffd54f" stroke-width="1.5"/>
-      
-      <!-- Keyhole Center Pin -->
-      <circle cx="0" cy="-2" r="6" fill="#ffd54f"/>
-      <path d="M -3 -2 L 3 -2 L 5 12 L -5 12 Z" fill="#ffd54f"/>
-    </g>
-
-    <!-- Holographic Corner Sparkles around Vault -->
-    <g class="cv-sparkle-1">
-      <path d="M 120 137 L 122 145 L 130 147 L 122 149 L 120 157 L 118 149 L 110 147 L 118 145 Z" fill="#62c9ff"/>
-    </g>
-    <g class="cv-sparkle-2">
-      <path d="M 158 239 L 160 243 L 166 245 L 160 247 L 158 251 L 156 247 L 150 245 L 156 243 Z" fill="#ffd54f"/>
-    </g>
-    <g class="cv-sparkle-3">
-      <path d="M 82 239 L 84 243 L 90 245 L 84 247 L 82 251 L 80 247 L 74 245 L 80 243 Z" fill="#62c9ff"/>
-    </g>
-
-    <!-- Card Bottom Foil Ribbon -->
-    <rect x="36" y="296" width="168" height="24" rx="4" fill="rgba(8, 14, 26, 0.9)" stroke="rgba(98, 201, 255, 0.4)" stroke-width="1"/>
-    <text x="120" y="312" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'JetBrains Mono', sans-serif" font-size="10" font-weight="900" fill="#62c9ff" text-anchor="middle" letter-spacing="3">MY CARD VAULT</text>
-
-    <!-- Specular Reflection across entire slab face -->
-    <g clip-path="url(#slabClip)">
-      <rect class="cv-slab-specular" x="-100" y="-50" width="80" height="500" fill="url(#holoSheenGrad)" opacity="0.6"/>
-    </g>
+    <!-- 4-Point Prismatic Star Glints -->
+    <path d="M 174 114 L 177.5 124.5 L 188 128 L 177.5 131.5 L 174 142 L 170.5 131.5 L 160 128 L 170.5 124.5 Z" fill="#62c9ff"/>
+    <path d="M 64 126 L 66.5 133.5 L 74 136 L 66.5 138.5 L 64 146 L 61.5 138.5 L 54 136 L 61.5 133.5 Z" fill="#fbbf24"/>
+    <path d="M 178 293 L 180.8 301.2 L 189 304 L 180.8 306.8 L 178 315 L 175.2 306.8 L 167 304 L 175.2 301.2 Z" fill="#ffffff"/>
   </g>
 </svg>

@@ -1,18 +1,17 @@
 {
+  "id": "./",
   "name": "My Card Vault",
   "short_name": "Card Vault",
   "description": "High-Speed TCG inventory, live market pricing, and show POS.",
   "start_url": "./",
   "scope": "./",
-  "id": "my-card-vault-pwa",
   "display": "standalone",
   "display_override": [
     "standalone",
-    "window-controls-overlay",
     "minimal-ui"
   ],
   "background_color": "#04070e",
-  "theme_color": "#62c9ff",
+  "theme_color": "#04070e",
   "orientation": "any",
   "lang": "en",
   "categories": [
@@ -50,12 +49,6 @@
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
-    },
-    {
-      "src": "assets/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
     }
   ],
   "shortcuts": [
@@ -63,11 +56,12 @@
       "name": "Scan Card",
       "short_name": "Scanner",
       "description": "Scan Pokemon cards using camera",
-      "url": "./#scanner",
+      "url": "./#/scanner",
       "icons": [
         {
           "src": "icons/icon-192x192.png",
-          "sizes": "192x192"
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     },
@@ -75,11 +69,12 @@
       "name": "Trade Desk",
       "short_name": "Trade",
       "description": "Live card appraisal and trade calculator",
-      "url": "./#trade-desk",
+      "url": "./#/trade-desk",
       "icons": [
         {
           "src": "icons/icon-192x192.png",
-          "sizes": "192x192"
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     },
@@ -87,11 +82,12 @@
       "name": "Show Mode Kiosk",
       "short_name": "Kiosk",
       "description": "Vendor table showcase terminal",
-      "url": "./#show-mode",
+      "url": "./#/show-mode",
       "icons": [
         {
           "src": "icons/icon-192x192.png",
-          "sizes": "192x192"
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     },
@@ -99,11 +95,12 @@
       "name": "Sales Ledger",
       "short_name": "Ledger",
       "description": "Transaction history and payouts",
-      "url": "./#sales",
+      "url": "./#/sales",
       "icons": [
         {
           "src": "icons/icon-192x192.png",
-          "sizes": "192x192"
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     }

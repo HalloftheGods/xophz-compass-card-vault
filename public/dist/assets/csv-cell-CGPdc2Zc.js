@@ -1,0 +1,1 @@
+var e=/^[=+\-@\t\r]/,t=t=>`"${(t==null?``:String(t)).replace(e,e=>`'${e}`).replace(/"/g,`""`)}"`;export{t};
