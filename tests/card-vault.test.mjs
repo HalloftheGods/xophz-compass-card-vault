@@ -199,11 +199,11 @@ describe('Card Vault Submodule Tests', () => {
       }
     });
 
-    it('route counts match the audited source (34 api, 20 catalog)', () => {
+    it('route counts match the audited source (34 api, 21 catalog)', () => {
       const count = (label) => REST_SOURCES.filter((s) => s.label === label)
         .reduce((n, s) => n + parseRestRoutes(readSourceFile(s.file)).length, 0);
       assert.strictEqual(count('api'), 34);
-      assert.strictEqual(count('catalog'), 20);
+      assert.strictEqual(count('catalog'), 21);
     });
 
     it('catalog routes are registered on both namespaces', () => {

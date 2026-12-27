@@ -56,6 +56,17 @@ class Card_Vault_Catalog_REST {
 				)
 			);
 
+			// 2d-2. Link imported cards to catalog printings. Registered here for the same reason.
+			register_rest_route(
+				$ns,
+				'/catalog/cards/match',
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( __CLASS__, 'handle_match_printings' ),
+					'permission_callback' => array( __CLASS__, 'check_read_permission' ),
+				)
+			);
+
 			// 2. Single Card Details & Admin Card Updates
 			register_rest_route(
 				$ns,
@@ -551,6 +562,19 @@ class Card_Vault_Catalog_REST {
 			'execution_ms' => $elapsed,
 			'prices'       => $prices,
 		) );
+	}
+
+	/**
+	 * Handle linking imported cards to catalog printings. See Card_Vault_Printing_Matcher.
+	 *
+	 * @param WP_REST_Request $request Body: { cards: [ { key, name, setName, number, variant, variantKnown } ] }.
+	 * @return WP_REST_Response
+	 */
+	public static function handle_match_printings( WP_REST_Request $request ) {
+		$cards = $request->get_param( 'cards' );
+		return rest_ensure_response(
+			array( 'success' => true ) + Card_Vault_Printing_Matcher::match_batch( is_array( $cards ) ? $cards : array() )
+		);
 	}
 
 	/**
