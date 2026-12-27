@@ -553,7 +553,7 @@ class Card_Vault_Catalog_REST {
 		}
 
 		$start = microtime( true );
-		$prices = Card_Vault_Catalog_DB::get_cards_pricing_batch( $cards );
+		$prices = Card_Vault_Price_Quotes::attach( Card_Vault_Catalog_DB::get_cards_pricing_batch( $cards ) );
 		$elapsed = round( ( microtime( true ) - $start ) * 1000, 2 );
 
 		return rest_ensure_response( array(

@@ -354,16 +354,16 @@ class Card_Vault_Price_History {
 			$cost = (float) ( $item['acquired_price'] ?? ( $item['acquiredPrice'] ?? 0.00 ) );
 			$cond = (string) ( $item['condition'] ?? 'NM' );
 
-			// Multiplier for condition
+			// Same factors as the app's CONDITION_MULTIPLIERS, so the chart ends at the value the app shows.
 			$cond_multiplier = 1.0;
 			if ( 'LP' === $cond ) {
 				$cond_multiplier = 0.85;
 			} elseif ( 'MP' === $cond ) {
-				$cond_multiplier = 0.70;
+				$cond_multiplier = 0.65;
 			} elseif ( 'HP' === $cond ) {
-				$cond_multiplier = 0.50;
+				$cond_multiplier = 0.40;
 			} elseif ( 'DMG' === $cond ) {
-				$cond_multiplier = 0.25;
+				$cond_multiplier = 0.20;
 			}
 
 			if ( ! isset( $card_map[ $cid ] ) ) {

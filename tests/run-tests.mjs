@@ -31,6 +31,7 @@ import './pwa-manifest.test.mjs';
 import './daily-price-refresh.test.mjs';
 import './rest-contracts.test.mjs';
 import './printing-matcher.test.mjs';
+import './price-quotes.test.mjs';
 
 describe('License Entitlements & Quotas (node:test suite)', () => {
   it('passes all license-entitlements.test.mjs assertions', () => {
