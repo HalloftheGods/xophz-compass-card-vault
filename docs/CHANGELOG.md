@@ -3,6 +3,16 @@
 All notable changes to this WordPress plugin submodule will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2026-12-27]
+
+### Added
+- **Printing matcher (`Card_Vault_Printing_Matcher`, `POST /catalog/cards/match`, #8233)**: links imported cards to catalog printings by set, number, name and variant. A card is matched only when exactly one printing fits; otherwise the possible printings are returned. Sets the cards need are imported on demand, up to 15 seconds per request.
+- **Other price sources (`Card_Vault_Price_Quotes`, filter `card_vault_price_quotes`, #8236)**: a connector can add its own price per card. It is returned next to the market price in `POST /catalog/cards/prices` and never replaces it.
+
+### Fixed
+- **Daily refresh covers every stored set (`Card_Vault_Catalog_Crawler::build_manifest`, #8235)**: the newest-sets limit also dropped sets already in the catalog, so Base Set and other older sets kept old prices.
+- **Portfolio history uses the app's condition factors (#8236)**: MP 0.65, HP 0.40, DMG 0.20 (were 0.70, 0.50, 0.25).
+
 ## [2026-12-26]
 
 ### Added
