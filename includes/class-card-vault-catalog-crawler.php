@@ -207,7 +207,13 @@ class Card_Vault_Catalog_Crawler {
 			// Apply sets scope if configured (e.g. limit to newest N sets per category)
 			if ( $scope !== 'all' && is_numeric( $scope ) ) {
 				$limit  = max( 1, (int) $scope );
-				$groups = array_slice( $groups, 0, $limit );
+				$newest = array_slice( $groups, 0, $limit );
+				// The limit is about which new sets to add. A set already stored has cards people own, so a refresh keeps it.
+				$stored = null === $stale_before ? array() : array_filter(
+					array_slice( $groups, $limit ),
+					fn( $g ) => isset( $synced_map[ $cid . '_' . (int) ( $g['groupId'] ?? 0 ) ] )
+				);
+				$groups = array_merge( $newest, $stored );
 			}
 
 			$cat_total = count( $groups );

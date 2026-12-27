@@ -38,7 +38,8 @@ function wp_schedule_event($t, $r, $h) { $GLOBALS['cron'][$h] = $t; }
 class Card_Vault_Catalog_DB {
   public static $synced = array();
   public static function get_selected_categories() { return array(1, 3); }
-  public static function get_sets_scope() { return 'all'; }
+  public static $scope = 'all';
+  public static function get_sets_scope() { return self::$scope; }
   public static function get_sets_table_name() { return 'sets'; }
   public static function get_synced_groups() { return self::$synced; }
 }
@@ -83,6 +84,22 @@ describe('Daily price refresh (#8186)', () => {
       $s = get_option('card_vault_catalog_crawler_state');
       echo json_encode(array('ids' => array_column($s['queue'], 'group_id'), 'status' => $s['status'], 'done' => $s['completed_groups']));`);
     assert.deepStrictEqual(res, { ids: [30, 31, 10], status: 'running', done: 0 });
+  });
+
+  it('refreshes a stored set that is outside the newest-sets limit (#8235)', () => {
+    const res = php(`Card_Vault_Catalog_DB::$scope = '1';
+      Card_Vault_Catalog_DB::$synced = array(array('category_id' => 3, 'group_id' => 31, 'last_synced' => time() - 90 * DAY_IN_SECONDS));
+      Card_Vault_Catalog_Crawler::handle_daily_crawler_cron();
+      echo json_encode(array_column(get_option('card_vault_catalog_crawler_state')['queue'], 'group_id'));`);
+    assert.deepStrictEqual(res, [30, 31, 10]);
+  });
+
+  it('a manual run keeps to the newest-sets limit', () => {
+    const res = php(`Card_Vault_Catalog_DB::$scope = '1';
+      Card_Vault_Catalog_DB::$synced = array(array('category_id' => 3, 'group_id' => 31, 'last_synced' => time() - 90 * DAY_IN_SECONDS));
+      Card_Vault_Catalog_Crawler::start_crawler(array('force' => true));
+      echo json_encode(array_column(get_option('card_vault_catalog_crawler_state')['queue'], 'group_id'));`);
+    assert.deepStrictEqual(res, [30, 10]);
   });
 
   it('does not requeue sets refreshed since the last daily slot', () => {
