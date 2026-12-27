@@ -1,0 +1,1 @@
+import{n}from"./type-colors-7eeFNZtZ.js";var t={Lightning:`Electric`,Darkness:`Dark`,Metal:`Steel`,Colorless:`Normal`};function e(e){return n((e.types??[]).map(n=>t[n]??n))}export{e as t};
