@@ -1,1 +1,0 @@
-import{L as e,_t as t,ft as n,ht as r}from"./runtime-core.esm-bundler-BOGA45cM.js";function i(){let i=r(!1);return e(()=>{window.requestAnimationFrame(()=>{i.value=!0})}),{ssrBootStyles:t(()=>i.value?void 0:{transition:`none !important`}),isBooted:n(i)}}export{i as t};

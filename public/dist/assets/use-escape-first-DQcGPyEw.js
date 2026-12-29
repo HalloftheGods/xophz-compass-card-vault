@@ -1,1 +1,0 @@
-import{ut as e,yt as t}from"./runtime-core.esm-bundler-BOGA45cM.js";function n(n,r){let i=e=>{e.key===`Escape`&&t(n)&&(e.stopPropagation(),r())};window.addEventListener(`keydown`,i,{capture:!0}),e(()=>window.removeEventListener(`keydown`,i,{capture:!0}))}export{n as t};
