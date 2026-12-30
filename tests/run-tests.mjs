@@ -21,6 +21,7 @@ import './image-cache.test.mjs';
 import './collector-sync.test.mjs';
 import './collection-deletions.test.mjs';
 import './show-bid-counter.test.mjs';
+import './offers.test.mjs';
 import './showcase-top-bids.test.mjs';
 import './turnstile-token.test.mjs';
 import './dealer-hq-clawback.test.mjs';

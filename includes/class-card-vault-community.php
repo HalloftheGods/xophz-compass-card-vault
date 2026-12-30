@@ -395,7 +395,7 @@ class Card_Vault_Community {
 	 *
 	 * @return bool
 	 */
-	private static function public_showcases_enabled() {
+	public static function public_showcases_enabled() {
 		$settings = self::get_settings();
 		return ! empty( $settings['enable_public_showcases'] );
 	}
@@ -403,7 +403,7 @@ class Card_Vault_Community {
 	/**
 	 * @return WP_Error
 	 */
-	private static function showcases_disabled_error() {
+	public static function showcases_disabled_error() {
 		return new WP_Error( 'showcases_disabled', __( 'Public showcases are turned off.', 'xophz-compass-card-vault' ), array( 'status' => 403 ) );
 	}
 
@@ -417,7 +417,7 @@ class Card_Vault_Community {
 	 * @param string $slug Username or user_nicename.
 	 * @return WP_User|null
 	 */
-	private static function resolve_showcase_user( $slug ) {
+	public static function resolve_showcase_user( $slug ) {
 		global $wpdb;
 		$slug = is_string( $slug ) ? trim( $slug ) : '';
 		if ( '' === $slug ) {
@@ -929,202 +929,6 @@ class Card_Vault_Community {
 			'status'         => 'accepted',
 			'syncedProducts' => $synced_products,
 		);
-	}
-
-	/**
-	 * Submit a card show vendor bid.
-	 *
-	 * @param array $payload Bid data.
-	 * @return array|WP_Error
-	 */
-	public static function submit_show_bid( $payload ) {
-		global $wpdb;
-		$table = $wpdb->prefix . 'xophz_vault_show_bids';
-
-		if ( ! self::public_showcases_enabled() ) {
-			return self::showcases_disabled_error();
-		}
-
-		$showcase_slug = ! empty( $payload['showcaseSlug'] ) ? sanitize_title( $payload['showcaseSlug'] ) : '';
-		$vendor_name = ! empty( $payload['vendorName'] ) ? sanitize_text_field( $payload['vendorName'] ) : '';
-		$vendor_booth = ! empty( $payload['vendorBooth'] ) ? sanitize_text_field( $payload['vendorBooth'] ) : 'Floor / Table';
-		$vendor_phone = ! empty( $payload['vendorPhone'] ) ? sanitize_text_field( $payload['vendorPhone'] ) : 'N/A';
-
-		if ( empty( $vendor_name ) ) {
-			return new WP_Error( 'missing_fields', __( 'Vendor or buyer name is required.', 'xophz-compass-card-vault' ), array( 'status' => 400 ) );
-		}
-
-		// The target comes only from the slug (payload collectorUserId is ignored), and only
-		// users with a public showcase can receive bids.
-		$target_user       = self::resolve_showcase_user( $showcase_slug );
-		$collector_user_id = $target_user ? (int) $target_user->ID : 0;
-
-		if ( ! $collector_user_id ) {
-			return new WP_Error( 'invalid_collector', __( 'Target collector not found.', 'xophz-compass-card-vault' ), array( 'status' => 404 ) );
-		}
-
-		// Throttle: at most 5 bids per 10 minutes per client address and target. Best effort;
-		// the address is REMOTE_ADDR, which is a shared proxy address behind some setups.
-		$remote_addr  = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
-		$throttle_key = 'cv_bid_' . md5( $remote_addr . '|' . $collector_user_id );
-		$bid_count    = (int) get_transient( $throttle_key );
-		if ( $bid_count >= 5 ) {
-			return new WP_Error( 'bid_rate_limited', __( 'Too many bids submitted. Please try again later.', 'xophz-compass-card-vault' ), array( 'status' => 429 ) );
-		}
-		set_transient( $throttle_key, $bid_count + 1, 10 * MINUTE_IN_SECONDS );
-
-		$bid_type = ! empty( $payload['bidType'] ) ? sanitize_text_field( $payload['bidType'] ) : 'single_card';
-		$target_item_ids = null;
-		if ( isset( $payload['targetItemIds'] ) && is_array( $payload['targetItemIds'] ) ) {
-			$clean_ids = array();
-			foreach ( array_slice( $payload['targetItemIds'], 0, 500 ) as $target_id ) {
-				if ( is_scalar( $target_id ) ) {
-					$clean_ids[] = substr( sanitize_text_field( (string) $target_id ), 0, 64 );
-				}
-			}
-			$target_item_ids = wp_json_encode( $clean_ids );
-		}
-		$target_card_summary = ! empty( $payload['targetCardSummary'] ) ? sanitize_text_field( $payload['targetCardSummary'] ) : '';
-
-		$offer_type = ! empty( $payload['offerType'] ) ? sanitize_text_field( $payload['offerType'] ) : 'cash';
-		$offer_cash = isset( $payload['offerCashAmount'] ) ? max( 0.0, (float) $payload['offerCashAmount'] ) : 0.0;
-		$offer_trade_desc = ! empty( $payload['offerTradeDescription'] ) ? sanitize_textarea_field( $payload['offerTradeDescription'] ) : null;
-		$notes = ! empty( $payload['notes'] ) ? sanitize_textarea_field( $payload['notes'] ) : null;
-
-		$bid_code = 'BID-' . strtoupper( wp_generate_password( 6, false ) );
-
-		$inserted = $wpdb->insert(
-			$table,
-			array(
-				'bid_code'                => $bid_code,
-				'collector_user_id'       => $collector_user_id,
-				'showcase_slug'           => $showcase_slug,
-				'vendor_name'             => $vendor_name,
-				'vendor_booth'            => $vendor_booth,
-				'vendor_phone'            => $vendor_phone,
-				'bid_type'                => $bid_type,
-				'target_item_ids'         => $target_item_ids,
-				'target_card_summary'     => $target_card_summary,
-				'offer_type'              => $offer_type,
-				'offer_cash_amount'       => $offer_cash,
-				'offer_trade_description' => $offer_trade_desc,
-				'status'                  => 'pending',
-				'notes'                   => $notes,
-			),
-			array( '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%f', '%s', '%s', '%s' )
-		);
-
-		if ( ! $inserted ) {
-			return new WP_Error( 'db_error', __( 'Failed to record vendor bid.', 'xophz-compass-card-vault' ), array( 'status' => 500 ) );
-		}
-
-		return array(
-			'id'        => $wpdb->insert_id,
-			'bidCode'   => $bid_code,
-			'status'    => 'pending',
-			'offerCash' => $offer_cash,
-		);
-	}
-
-	/**
-	 * Retrieve all bids for a collector.
-	 *
-	 * @param int $collector_user_id Collector user ID.
-	 * @return array
-	 */
-	public static function get_bids_for_collector( $collector_user_id ) {
-		global $wpdb;
-		$table = $wpdb->prefix . 'xophz_vault_show_bids';
-
-		$results = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT * FROM $table WHERE collector_user_id = %d ORDER BY created_at DESC LIMIT 100",
-				$collector_user_id
-			),
-			ARRAY_A
-		);
-
-		if ( empty( $results ) ) {
-			return array();
-		}
-
-		$formatted = array();
-		foreach ( $results as $row ) {
-			$item_ids = ! empty( $row['target_item_ids'] ) ? json_decode( $row['target_item_ids'], true ) : array();
-			$formatted[] = array(
-				'id'                    => (int) $row['id'],
-				'bidCode'               => $row['bid_code'],
-				'showcaseSlug'          => $row['showcase_slug'],
-				'vendorName'            => $row['vendor_name'],
-				'vendorBooth'           => $row['vendor_booth'],
-				'vendorPhone'           => $row['vendor_phone'],
-				'bidType'               => $row['bid_type'],
-				'targetItemIds'         => $item_ids,
-				'targetCardSummary'     => $row['target_card_summary'],
-				'offerType'             => $row['offer_type'],
-				'offerCashAmount'       => (float) $row['offer_cash_amount'],
-				'offerTradeDescription' => $row['offer_trade_description'],
-				'status'                => $row['status'],
-				'counterAmount'         => $row['counter_amount'] !== null ? (float) $row['counter_amount'] : null,
-				'notes'                 => $row['notes'],
-				'createdAt'             => $row['created_at'],
-			);
-		}
-
-		return $formatted;
-	}
-
-	/**
-	 * Perform an action on a bid (accept, counter, decline).
-	 *
-	 * @param int    $bid_id         Bid ID.
-	 * @param int    $collector_id   Collector User ID (for ownership check).
-	 * @param string $action         'accepted', 'countered', or 'declined'.
-	 * @param float  $counter_amount Optional counter offer amount.
-	 * @return bool|WP_Error
-	 */
-	public static function action_show_bid( $bid_id, $collector_id, $action, $counter_amount = null ) {
-		global $wpdb;
-		$table = $wpdb->prefix . 'xophz_vault_show_bids';
-
-		$bid = $wpdb->get_row(
-			$wpdb->prepare( "SELECT * FROM $table WHERE id = %d AND collector_user_id = %d", $bid_id, $collector_id ),
-			ARRAY_A
-		);
-
-		if ( ! $bid ) {
-			return new WP_Error( 'not_found', __( 'Bid not found.', 'xophz-compass-card-vault' ), array( 'status' => 404 ) );
-		}
-
-		$valid_actions = array( 'accepted', 'countered', 'declined' );
-		if ( ! in_array( $action, $valid_actions, true ) ) {
-			return new WP_Error( 'invalid_action', __( 'Invalid bid action.', 'xophz-compass-card-vault' ), array( 'status' => 400 ) );
-		}
-
-		if ( 'countered' === $action && null !== $counter_amount ) {
-			$counter_amount = round( (float) $counter_amount, 2 );
-			if ( ! is_finite( $counter_amount ) || $counter_amount <= 0 ) {
-				return new WP_Error( 'invalid_counter_amount', __( 'Counter amount must be greater than zero.', 'xophz-compass-card-vault' ), array( 'status' => 400 ) );
-			}
-		}
-
-		$update_data = array( 'status' => $action );
-		$update_formats = array( '%s' );
-
-		if ( 'countered' === $action && $counter_amount !== null ) {
-			$update_data['counter_amount'] = $counter_amount;
-			$update_formats[] = '%f';
-		}
-
-		$updated = $wpdb->update(
-			$table,
-			$update_data,
-			array( 'id' => $bid_id ),
-			$update_formats,
-			array( '%d' )
-		);
-
-		return false !== $updated;
 	}
 
 	/**

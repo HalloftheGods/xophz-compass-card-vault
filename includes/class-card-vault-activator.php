@@ -13,7 +13,7 @@ if ( ! defined( 'WPINC' ) ) {
 class Card_Vault_Activator {
 
 	/** Bump when a table or role definition changes; install_schema() reruns on mismatch. */
-	const DB_VERSION = '2026.12.25';
+	const DB_VERSION = '2026.12.30';
 
 	const DB_VERSION_OPTION = 'card_vault_db_version';
 
@@ -247,14 +247,20 @@ class Card_Vault_Activator {
 			vendor_name varchar(191) NOT NULL,
 			vendor_booth varchar(100) NOT NULL,
 			vendor_phone varchar(50) NOT NULL,
+			contact_email varchar(191) DEFAULT NULL,
 			bid_type varchar(30) NOT NULL DEFAULT 'single_card',
-			target_item_ids text DEFAULT NULL,
-			target_card_summary text DEFAULT NULL,
+			target_item_ids mediumtext DEFAULT NULL,
+			target_cards mediumtext DEFAULT NULL,
+			target_card_summary mediumtext DEFAULT NULL,
 			offer_type varchar(30) NOT NULL DEFAULT 'cash',
 			offer_cash_amount decimal(10,2) NOT NULL DEFAULT 0.00,
 			offer_trade_description text DEFAULT NULL,
+			trade_cards mediumtext DEFAULT NULL,
 			status varchar(30) NOT NULL DEFAULT 'pending',
 			counter_amount decimal(10,2) DEFAULT NULL,
+			revision int(10) unsigned NOT NULL DEFAULT 1,
+			offer_key_seed char(64) DEFAULT NULL,
+			offer_key_hash char(64) DEFAULT NULL,
 			notes text DEFAULT NULL,
 			created_at datetime DEFAULT CURRENT_TIMESTAMP,
 			updated_at datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -265,6 +271,21 @@ class Card_Vault_Activator {
 			KEY status (status)
 		) $charset_collate;";
 		dbDelta( $sql_show_bids );
+
+		// 6b. Table: wp_xophz_vault_show_bid_moves, every move on an offer in order
+		$table_bid_moves = $wpdb->prefix . 'xophz_vault_show_bid_moves';
+		$sql_bid_moves = "CREATE TABLE $table_bid_moves (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			bid_id bigint(20) unsigned NOT NULL,
+			revision int(10) unsigned NOT NULL,
+			actor varchar(10) NOT NULL,
+			action varchar(20) NOT NULL,
+			amount decimal(10,2) DEFAULT NULL,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY uq_bid_revision (bid_id, revision)
+		) $charset_collate;";
+		dbDelta( $sql_bid_moves );
 
 		// 7. Table: wp_xophz_vault_collector_deletions
 		$table_collector_deletions = $wpdb->prefix . 'xophz_vault_collector_deletions';

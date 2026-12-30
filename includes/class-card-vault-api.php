@@ -11,6 +11,8 @@ if ( ! defined( 'WPINC' ) ) {
 	die;
 }
 
+require_once __DIR__ . '/class-card-vault-offers-rest.php';
+
 class Card_Vault_API {
 
 	/**
@@ -142,23 +144,7 @@ class Card_Vault_API {
 			'permission_callback' => '__return_true',
 		) );
 
-		register_rest_route( self::NAMESPACE, '/showcase/(?P<slug>[^/]+)/bid', array(
-			'methods'             => WP_REST_Server::CREATABLE,
-			'callback'            => array( $this, 'handle_submit_show_bid' ),
-			'permission_callback' => '__return_true',
-		) );
-
-		register_rest_route( self::NAMESPACE, '/collector/bids', array(
-			'methods'             => WP_REST_Server::READABLE,
-			'callback'            => array( $this, 'handle_get_collector_bids' ),
-			'permission_callback' => array( $this, 'check_authenticated_permission' ),
-		) );
-
-		register_rest_route( self::NAMESPACE, '/collector/bids/(?P<id>\d+)/action', array(
-			'methods'             => WP_REST_Server::CREATABLE,
-			'callback'            => array( $this, 'handle_action_collector_bid' ),
-			'permission_callback' => array( $this, 'check_authenticated_permission' ),
-		) );
+		Card_Vault_Offers_REST::register_routes( self::NAMESPACE );
 
 		// 12. Community Settings
 		register_rest_route( self::NAMESPACE, '/settings/community', array(
@@ -1192,93 +1178,6 @@ class Card_Vault_API {
 			'meta'    => array(
 				'timestamp' => time(),
 			),
-		), 200 );
-	}
-
-	/**
-	 * Handle POST /showcase/:slug/bid.
-	 * Public write endpoint: validates route/body shape here; Card_Vault_Community::submit_show_bid
-	 * enforces per-IP+target rate limiting and offer field validation.
-	 */
-	public function handle_submit_show_bid( $request ) {
-		$slug   = sanitize_title( rawurldecode( (string) $request->get_param( 'slug' ) ) );
-		$params = $request->get_json_params();
-
-		if ( '' === $slug ) {
-			return new WP_REST_Response( array(
-				'success' => false,
-				'error'   => 'Showcase slug is required.',
-			), 400 );
-		}
-
-		if ( ! is_array( $params ) ) {
-			return new WP_REST_Response( array(
-				'success' => false,
-				'error'   => 'Invalid bid payload.',
-			), 400 );
-		}
-
-		$params['showcaseSlug'] = $slug;
-
-		$result = Card_Vault_Community::submit_show_bid( $params );
-		if ( is_wp_error( $result ) ) {
-			return new WP_REST_Response( array(
-				'success' => false,
-				'error'   => $result->get_error_message(),
-			), $result->get_error_data()['status'] ?? 400 );
-		}
-
-		return new WP_REST_Response( array(
-			'success' => true,
-			'data'    => $result,
-		), 201 );
-	}
-
-	/**
-	 * Handle GET /collector/bids.
-	 */
-	public function handle_get_collector_bids( $request ) {
-		$user_id = get_current_user_id();
-		$bids = Card_Vault_Community::get_bids_for_collector( $user_id );
-
-		return new WP_REST_Response( array(
-			'success' => true,
-			'data'    => $bids,
-			'meta'    => array(
-				'timestamp' => time(),
-				'count'     => count( $bids ),
-			),
-		), 200 );
-	}
-
-	/**
-	 * Handle POST /collector/bids/:id/action.
-	 */
-	public function handle_action_collector_bid( $request ) {
-		$user_id = get_current_user_id();
-		$bid_id = (int) $request->get_param( 'id' );
-		$params = $request->get_json_params();
-		$action = $params['action'] ?? '';
-		$counter_amount = isset( $params['counterAmount'] ) ? (float) $params['counterAmount'] : null;
-
-		$result = Card_Vault_Community::action_show_bid( $bid_id, $user_id, $action, $counter_amount );
-		if ( is_wp_error( $result ) ) {
-			return new WP_REST_Response( array(
-				'success' => false,
-				'error'   => $result->get_error_message(),
-			), $result->get_error_data()['status'] ?? 400 );
-		}
-
-		if ( false === $result ) {
-			return new WP_REST_Response( array(
-				'success' => false,
-				'error'   => 'Bid update failed.',
-			), 500 );
-		}
-
-		return new WP_REST_Response( array(
-			'success' => true,
-			'data'    => array( 'bidId' => $bid_id, 'action' => $action ),
 		), 200 );
 	}
 

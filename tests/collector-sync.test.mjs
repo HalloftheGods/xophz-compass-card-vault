@@ -61,6 +61,7 @@ const STUB_WPDB_FAKES = STUB_WPDB_BASE + `
     $source = preg_replace( '/(?<![A-Za-z0-9_>:])' . $fn . '\\\\(/', 'fake_' . $fn . '(', $source );
   }
   eval( '?>' . $source );
+  require_once '${CONTAINER_PLUGIN_DIR}/includes/class-card-vault-offers.php';
 `;
 
 const CLIENT_ITEM = `array(
@@ -138,7 +139,7 @@ describe('Collector sync and intake guards (audit r4)', () => {
       ${STUB_WPDB_FAKES}
       fake_update_option( Card_Vault_Community::SETTINGS_OPTION_KEY, array( 'enable_public_showcases' => false ) );
       $show = Card_Vault_Community::get_public_showcase( 'collector' );
-      $bid  = Card_Vault_Community::submit_show_bid( array( 'showcaseSlug' => 'collector', 'vendorName' => 'Vendor' ) );
+      $bid  = Card_Vault_Offers::submit( array( 'showcaseSlug' => 'collector', 'vendorName' => 'Vendor' ) );
       echo json_encode( array( is_wp_error( $show ) ? $show->get_error_data()['status'] : 'ok', is_wp_error( $bid ) ? $bid->get_error_data()['status'] : 'ok' ) );
     `);
     assert.deepStrictEqual(res, [403, 403]);

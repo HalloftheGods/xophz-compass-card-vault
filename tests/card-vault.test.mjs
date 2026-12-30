@@ -13,6 +13,7 @@ const PLUGIN_DIR = 'wp-content/plugins/xophz-compass-card-vault';
 const CONTAINER_PLUGIN_DIR = '/var/www/html/' + PLUGIN_DIR;
 const REST_SOURCES = [
   { label: 'api', file: PLUGIN_DIR + '/includes/class-card-vault-api.php' },
+  { label: 'offers', file: PLUGIN_DIR + '/includes/class-card-vault-offers-rest.php' },
   { label: 'catalog', file: PLUGIN_DIR + '/includes/class-card-vault-catalog-rest.php' },
 ];
 
@@ -68,7 +69,9 @@ function methodBody(source, name) {
 const PUBLIC_ROUTE_ALLOWLIST = {
   'api /pokemon/search': 'Public master catalog search for the storefront and logged-out visitors.',
   'api /showcase/(?P<slug>[^/]+)': 'Public card show showcase page, read by slug.',
-  'api /showcase/(?P<slug>[^/]+)/bid': 'Visiting vendors submit bids without an account; handler must validate input.',
+  'offers /showcase/(?P<slug>[^/]+)/bid': 'Visitors send offers without an account; Card_Vault_Offers::submit checks every field and limits each address.',
+  'offers /offers/view': 'A buyer without an account opens their offer with its private key; a wrong key answers 404.',
+  'offers /offers/answer': 'A buyer without an account answers with the private key; turns and revisions are checked.',
   'api /settings/community#0': 'Read side of community settings is shown to logged-out visitors; the write side is dealer only.',
   'api /pos/config': 'POS client bootstrap configuration; read only.',
   'api /products#0': 'Public shop product listing; creation (second handler) is dealer only.',
@@ -87,6 +90,7 @@ const PERMISSION_CALLBACK_CHECKS = {
   'api check_authenticated_permission': { required: ['is_user_logged_in'], forbidden: ['__return_true'] },
   'api check_dealer_permission': { required: ["current_user_can( 'manage_card_vault' )", "current_user_can( 'manage_options' )"], forbidden: ['__return_true'] },
   'api check_consignor_or_dealer_permission': { required: ['view_consignor_dashboard', 'manage_card_vault'], forbidden: [] },
+  'offers check_signed_in': { required: ['is_user_logged_in'], forbidden: ['__return_true'] },
   'catalog check_admin_permission': { required: ["current_user_can( 'manage_options' )", "current_user_can( 'manage_card_vault' )"], forbidden: [] },
   'catalog check_read_permission': { required: ['check_read_access', 'rest_forbidden'], forbidden: [] },
   'catalog check_public_read_permission': { required: ['check_read_access'], forbidden: [] },
@@ -148,6 +152,21 @@ describe('Card Vault Submodule Tests', () => {
       if (!function_exists('get_bloginfo')) {
         function get_bloginfo($show = 'name') { return 'PokeVault Tokyo'; }
       }
+      if (!function_exists('wp_parse_url')) {
+        function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
+      }
+      if (!function_exists('trailingslashit')) {
+        function trailingslashit($value) { return rtrim($value, '/') . '/'; }
+      }
+      if (!function_exists('home_url')) {
+        function home_url($path = '') { return 'https://vault.test' . $path; }
+      }
+      if (!function_exists('get_option')) {
+        function get_option($name, $default = false) { return $default; }
+      }
+      if (!defined('XOPHZ_COMPASS_CARD_VAULT_URL')) {
+        define('XOPHZ_COMPASS_CARD_VAULT_URL', 'https://vault.test/wp-content/plugins/xophz-compass-card-vault/');
+      }
       require_once '/var/www/html/wp-content/plugins/xophz-compass-card-vault/public/class-card-vault-public.php';
       $public = new Card_Vault_Public();
       $distHtml = file_get_contents('/var/www/html/wp-content/plugins/xophz-compass-card-vault/public/dist/index.html');
@@ -199,15 +218,16 @@ describe('Card Vault Submodule Tests', () => {
       }
     });
 
-    it('route counts match the audited source (34 api, 21 catalog)', () => {
+    it('route counts match the audited source (31 api, 6 offers, 21 catalog)', () => {
       const count = (label) => REST_SOURCES.filter((s) => s.label === label)
         .reduce((n, s) => n + parseRestRoutes(readSourceFile(s.file)).length, 0);
-      assert.strictEqual(count('api'), 34);
+      assert.strictEqual(count('api'), 31);
+      assert.strictEqual(count('offers'), 6);
       assert.strictEqual(count('catalog'), 21);
     });
 
     it('catalog routes are registered on both namespaces', () => {
-      const text = readSourceFile(REST_SOURCES[1].file);
+      const text = readSourceFile(REST_SOURCES.find(({ label }) => label === 'catalog').file);
       assert.ok(/\$namespaces\s*=\s*array\(\s*self::NAMESPACE,\s*self::ALT_NAMESPACE\s*\)/.test(text), 'catalog must loop over both namespaces');
     });
 

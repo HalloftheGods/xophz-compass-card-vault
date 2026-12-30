@@ -3,6 +3,19 @@
 All notable changes to this WordPress plugin submodule will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2026-12-30]
+
+### Added
+- **Private offers with counters both ways (`Card_Vault_Offers`, `Card_Vault_Offers_REST`, #8249)**: `POST /offers/view` and `POST /offers/answer` open and answer an offer with its private key. The key is sent once, in the body and never in an address; the database holds only its hash and a seed that is useless without the site's secret salt. Each offer has a revision, so of two answers at once the first wins. Every move is kept in the new `xophz_vault_show_bid_moves` table.
+- **Offer emails (`Card_Vault_Offer_Mail`)**: the owner hears about a new offer, a buyer's counter and an acceptance; the buyer hears about the owner's answers when they left an address. Owners turn theirs off with `POST /collector/offer-emails`. At most 20 per address and hour. A failed email never loses an offer.
+
+### Changed
+- **Offers are checked against the public showcase**: names, pictures and trade card prices come from the server. A card that is not public is refused. An offer on a whole collection names every public card, up to 5,000 (was cut at 500).
+- The owner can no longer answer an offer that is finished or waiting on the buyer.
+- Offer code moved out of `Card_Vault_Community` and `Card_Vault_API`.
+
+Tests: `tests/offers.test.mjs`, `tests/show-bid-counter.test.mjs`. They need the local WordPress container.
+
 ## [2026-12-27]
 
 ### Added
