@@ -1,0 +1,1 @@
+import{t}from"./http-client-r8Jkh1pe.js";var e=500,n=/^API error \(\d+\): /;function r(r,i){return r instanceof t&&r.status<e?r.message.replace(n,``):i}export{r as t};
